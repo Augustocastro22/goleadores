@@ -6,6 +6,7 @@ import { crearEncuesta } from "@/lib/actions/encuestas";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
+import Switch from "@/components/ui/Switch";
 import { IconClose, IconPlus } from "@/components/icons";
 
 const MAX_OPCIONES = 8;
@@ -100,6 +101,12 @@ export default function CrearEncuestaForm({ grupoId }: { grupoId: string }) {
             </button>
           )}
         </div>
+
+        <Switch
+          name="multiple"
+          titulo="Permitir varias respuestas"
+          detalle="Cada uno puede marcar más de una opción. Si está apagado, se elige una sola."
+        />
 
         <Label>
           Cierra

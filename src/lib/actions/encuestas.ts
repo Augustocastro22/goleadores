@@ -16,6 +16,7 @@ export async function crearEncuesta(formData: FormData) {
   const pregunta = String(formData.get("pregunta") ?? "").trim();
   const cierraEnRaw = String(formData.get("cierra_en") ?? "").trim();
   const opciones = [...new Set(formData.getAll("opcion").map((o) => String(o).trim()).filter(Boolean))];
+  const multiple = formData.get("multiple") === "on";
 
   if (!pregunta) return { error: "Escribí la pregunta." };
   if (!cierraEnRaw) return { error: "Elegí cuándo cierra." };
@@ -36,7 +37,7 @@ export async function crearEncuesta(formData: FormData) {
 
   const { data: encuesta, error } = await supabase
     .from("encuestas")
-    .insert({ grupo_id: grupo.id, pregunta, creado_por: user.id, cierra_en: cierraEn.toISOString() })
+    .insert({ grupo_id: grupo.id, pregunta, creado_por: user.id, cierra_en: cierraEn.toISOString(), multiple })
     .select()
     .single();
   if (error) return { error: error.message };
@@ -62,8 +63,10 @@ export async function crearEncuesta(formData: FormData) {
 
 export async function votarEncuesta(formData: FormData) {
   const encuestaId = String(formData.get("encuesta_id") ?? "");
-  const opcionId = String(formData.get("opcion_id") ?? "");
-  if (!encuestaId || !opcionId) return { error: "Voto inválido." };
+  // Una sola en las encuestas comunes; una o más en las de varias opciones
+  // (eso lo valida votar_encuesta en la base).
+  const opcionIds = [...new Set(formData.getAll("opcion_id").map(String).filter(Boolean))];
+  if (!encuestaId || opcionIds.length === 0) return { error: "Elegí al menos una opción." };
 
   const supabase = await createClient();
   const {
@@ -85,22 +88,21 @@ export async function votarEncuesta(formData: FormData) {
       .select("jugador_id", { count: "exact", head: true })
       .eq("grupo_id", encuesta.grupo_id),
   ]);
-  const totalVotos = ((resultados ?? []) as ResultadoEncuesta[]).reduce((sum, r) => sum + r.votos, 0);
+  const totalVotantes = ((resultados ?? []) as ResultadoEncuesta[])[0]?.votantes ?? 0;
 
   if (
     encuestaCerrada({
       cierraEn: encuesta.cierra_en,
       totalParticipantes: totalParticipantes ?? 0,
-      totalVotos,
+      totalVotantes,
     })
   ) {
     return { error: "La encuesta ya cerró." };
   }
 
-  const { error } = await supabase.from("encuesta_votos").insert({
-    encuesta_id: encuestaId,
-    opcion_id: opcionId,
-    jugador_id: user.id,
+  const { error } = await supabase.rpc("votar_encuesta", {
+    p_encuesta_id: encuestaId,
+    p_opcion_ids: opcionIds,
   });
 
   if (error) {

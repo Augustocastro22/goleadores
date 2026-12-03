@@ -84,6 +84,8 @@ export interface Encuesta {
   pregunta: string;
   creado_por: string;
   cierra_en: string;
+  /** true = se pueden elegir varias opciones (como en WhatsApp). */
+  multiple: boolean;
   created_at: string;
 }
 
@@ -97,6 +99,8 @@ export interface EncuestaOpcion {
 export interface ResultadoEncuesta {
   opcion_id: string;
   votos: number;
+  /** Cuánta gente votó en la encuesta (el mismo número en todas las filas). */
+  votantes: number;
 }
 
 export type DisponibilidadTipo = "puntual" | "rango" | "recurrente";

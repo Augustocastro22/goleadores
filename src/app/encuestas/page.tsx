@@ -43,15 +43,22 @@ export default async function EncuestasPage() {
     .from("encuesta_votos")
     .select("encuesta_id, opcion_id")
     .eq("jugador_id", user.id);
-  const miVotoPorEncuesta = new Map((misVotos ?? []).map((v) => [v.encuesta_id, v.opcion_id]));
+  // En las de varias opciones un jugador puede tener más de un voto.
+  const misVotosPorEncuesta = new Map<string, string[]>();
+  for (const v of misVotos ?? []) {
+    misVotosPorEncuesta.set(v.encuesta_id, [...(misVotosPorEncuesta.get(v.encuesta_id) ?? []), v.opcion_id]);
+  }
 
   const resultadosPorEncuesta = new Map<string, Map<string, number>>();
+  const votantesPorEncuesta = new Map<string, number>();
   await Promise.all(
     (encuestas ?? []).map(async (e) => {
       const { data } = await supabase.rpc("get_resultados_encuesta", { p_encuesta_id: e.id });
+      const filas = (data ?? []) as ResultadoEncuesta[];
       const mapa = new Map<string, number>();
-      for (const r of (data ?? []) as ResultadoEncuesta[]) mapa.set(r.opcion_id, r.votos);
+      for (const r of filas) mapa.set(r.opcion_id, r.votos);
       resultadosPorEncuesta.set(e.id, mapa);
+      votantesPorEncuesta.set(e.id, filas[0]?.votantes ?? 0);
     })
   );
 
@@ -73,11 +80,11 @@ export default async function EncuestasPage() {
           {(encuestas ?? []).map((e) => {
             const opciones = opcionesPorEncuesta.get(e.id) ?? [];
             const votos = resultadosPorEncuesta.get(e.id) ?? new Map();
-            const totalVotos = opciones.reduce((sum, o) => sum + (votos.get(o.id) ?? 0), 0);
+            const votantes = votantesPorEncuesta.get(e.id) ?? 0;
             const cerrada = encuestaCerrada({
               cierraEn: e.cierra_en,
               totalParticipantes: totalParticipantes ?? 0,
-              totalVotos,
+              totalVotantes: votantes,
             });
             return (
               <EncuestaCard
@@ -88,7 +95,9 @@ export default async function EncuestasPage() {
                 cierraEn={e.cierra_en}
                 cerrada={cerrada}
                 opciones={opciones.map((o) => ({ id: o.id, texto: o.texto, votos: votos.get(o.id) ?? 0 }))}
-                miVoto={miVotoPorEncuesta.get(e.id) ?? null}
+                multiple={e.multiple}
+                votantes={votantes}
+                misVotos={misVotosPorEncuesta.get(e.id) ?? []}
                 puedoBorrar={isAdmin || e.creado_por === user.id}
               />
             );
