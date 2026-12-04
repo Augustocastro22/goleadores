@@ -1,4 +1,5 @@
 import AvisoGolesPorCorregir from "@/components/AvisoGolesPorCorregir";
+import AvisoCorreccionesGoles from "@/components/AvisoCorreccionesGoles";
 import Link from "next/link";
 import { requireGrupo } from "@/lib/grupo";
 import type { Partido } from "@/lib/types";
@@ -104,6 +105,30 @@ export default async function PartidosPage() {
     ).map((d) => d.partido_id)
   );
 
+  // Correcciones de goles que mandaron los jugadores y falta revisar (ver actions/sugerencias.ts).
+  let correcciones: { partidoId: string; rival: string; apodo: string }[] = [];
+  if (grupo.rol === "admin") {
+    const { data: pendientes } = await supabase
+      .from("sugerencias_goles")
+      .select("partido_id, autor_id")
+      .eq("grupo_id", grupo.id)
+      .eq("estado", "pendiente")
+      .order("created_at");
+    if (pendientes && pendientes.length > 0) {
+      const { data: autores } = await supabase
+        .from("profiles")
+        .select("id, apodo")
+        .in("id", [...new Set(pendientes.map((s) => s.autor_id))]);
+      const apodos = new Map((autores ?? []).map((a) => [a.id, a.apodo as string]));
+      const rivales = new Map((partidos ?? []).map((p) => [p.id, p.rival]));
+      correcciones = pendientes.map((s) => ({
+        partidoId: s.partido_id,
+        rival: rivales.get(s.partido_id) ?? "",
+        apodo: apodos.get(s.autor_id) ?? "Un jugador",
+      }));
+    }
+  }
+
   // El próximo partido (el más cercano que no se jugó ni se canceló), para destacarlo arriba.
   const proximo = (partidos ?? [])
     .filter((p) => !p.jugado && !p.cancelado_en && p.fecha >= hoy)
@@ -186,6 +211,8 @@ export default async function PartidosPage() {
           )}
         </div>
       </div>
+
+      {correcciones.length > 0 && <AvisoCorreccionesGoles correcciones={correcciones} />}
 
       {grupo.rol === "admin" && conGolesDeMas.size > 0 && (
         <AvisoGolesPorCorregir

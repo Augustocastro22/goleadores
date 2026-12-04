@@ -11,6 +11,7 @@ import GolesInput from "@/components/GolesInput";
 import MarcadorEditable from "@/components/MarcadorEditable";
 import RepartoGoles from "@/components/RepartoGoles";
 import { guardarGolesPartido } from "@/lib/actions/partidos";
+import { sugerirCorreccionGoles } from "@/lib/actions/sugerencias";
 import VotacionPartidoFields, { type VotarEnPartido } from "@/components/VotacionPartidoFields";
 import type { AppConfig } from "@/lib/config";
 import { error, exito } from "@/lib/haptics";
@@ -40,7 +41,15 @@ export default function GolesEditor({
   votacion,
   nosotros = "Nosotros",
   interno = false,
+  sugerir,
 }: {
+  /**
+   * Para un jugador que jugó (no admin), con el resultado cargado: puede
+   * sugerir cómo deberían haber quedado los goles y el resultado. No cambia
+   * nada: le llega al admin (ver actions/sugerencias.ts). `pendiente`: ya
+   * mandó una que falta revisar.
+   */
+  sugerir?: { pendiente: boolean };
   /** El nombre del primer equipo: "Nosotros", o el del grupo cuando juegan entre ellos. */
   nosotros?: string;
   /** Entre ellos: los dos equipos son del grupo (si no, el segundo es un rival de afuera). */
@@ -95,6 +104,10 @@ export default function GolesEditor({
   }));
   const [votar, setVotar] = useState<VotarEnPartido>({ mvp: true, peor: true });
   const [editando, setEditando] = useState(isAdmin && !jugado);
+  // Un jugador sugiriendo una corrección: los mismos controles que al editar, pero no se guarda.
+  const [sugiriendo, setSugiriendo] = useState(false);
+  const [comentario, setComentario] = useState("");
+  const editable = editando || sugiriendo;
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
@@ -123,7 +136,7 @@ export default function GolesEditor({
 
   // Leyendo, primero los que hicieron goles; editando, el orden de siempre.
   const ordenar = (lista: Jugador[]) =>
-    editando ? lista : [...lista].sort((a, b) => (goles[b.jugadorId] ?? 0) - (goles[a.jugadorId] ?? 0));
+    editable ? lista : [...lista].sort((a, b) => (goles[b.jugadorId] ?? 0) - (goles[a.jugadorId] ?? 0));
 
   const golesActuales = JSON.stringify([...equipo1, ...equipo2].map((j) => [j.jugadorId, goles[j.jugadorId] ?? 0]));
   const sinCambios =
@@ -160,6 +173,39 @@ export default function GolesEditor({
     }
   }
 
+  /** Deja los goles como están cargados (sugerir no cambia nada del partido). */
+  function volverAlGuardado() {
+    const inicial: Record<string, number> = {};
+    for (const [jugadorId, cantidad] of JSON.parse(guardado.goles) as [string, number][]) inicial[jugadorId] = cantidad;
+    setGoles(inicial);
+    setResultado1(guardado.resultado1);
+    setResultado2(guardado.resultado2);
+    setComentario("");
+    setSugiriendo(false);
+  }
+
+  async function handleSugerir() {
+    setSaving(true);
+    setMessage(null);
+    const result = await sugerirCorreccionGoles({
+      partidoId,
+      goles: Object.entries(goles).map(([jugadorId, cantidad]) => ({ jugadorId, goles: cantidad })),
+      golesEquipo1: resultado1,
+      golesEquipo2: resultado2,
+      comentario,
+    });
+    setSaving(false);
+    if (result.error) {
+      error();
+      setMessage({ type: "error", text: result.error });
+    } else {
+      exito();
+      volverAlGuardado();
+      setMessage({ type: "ok", text: "Listo: le llegó a los admins. Te avisamos cuando la revisen." });
+      router.refresh();
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <Card className="p-6">
@@ -168,7 +214,7 @@ export default function GolesEditor({
           <span className="truncate">{lugar}</span>
         </div>
         {!esDesafio ? (
-          editando ? (
+          editable ? (
             <MarcadorEditable
               nosotros={nosotros}
               rival={rival}
@@ -199,7 +245,7 @@ export default function GolesEditor({
             <JugadorRow
               key={j.jugadorId}
               jugador={j}
-              editable={editando}
+              editable={editable}
               value={goles[j.jugadorId] ?? 0}
               onChange={(v) => setGoles((prev) => ({ ...prev, [j.jugadorId]: v }))}
             />
@@ -212,10 +258,10 @@ export default function GolesEditor({
               <span className="text-lg font-bold tabular-nums text-white">{otrosDesafio}</span>
             </div>
           ) : (
-            <OtrosRow mostrarSiempre={editando} value={golesOtros} />
+            <OtrosRow mostrarSiempre={editable} value={golesOtros} />
           )}
         </Card>
-        {!esDesafio && editando && <RepartoGoles repartidos={golesDeJugadores} total={resultado1} />}
+        {!esDesafio && editable && <RepartoGoles repartidos={golesDeJugadores} total={resultado1} />}
         {esDesafio && marcadorDesafio.mios != null && !golesDeMas && otrosDesafio > 0 && isAdmin && (
           <p className="mt-2 text-sm text-gold-400">
             {otrosDesafio === 1 ? "Queda 1 gol" : `Quedan ${otrosDesafio} goles`} en Otros: si {otrosDesafio === 1 ? "lo hizo" : "los hizo"} alguien
@@ -245,14 +291,14 @@ export default function GolesEditor({
               <JugadorRow
                 key={j.jugadorId}
                 jugador={j}
-                editable={editando}
+                editable={editable}
                 value={goles[j.jugadorId] ?? 0}
                 onChange={(v) => setGoles((prev) => ({ ...prev, [j.jugadorId]: v }))}
               />
             ))}
-            <OtrosRow mostrarSiempre={editando} value={golesRival} />
+            <OtrosRow mostrarSiempre={editable} value={golesRival} />
           </Card>
-          {editando && equipo2.length > 0 && <RepartoGoles repartidos={golesDeJugadores2} total={resultado2} />}
+          {editable && equipo2.length > 0 && <RepartoGoles repartidos={golesDeJugadores2} total={resultado2} />}
         </div>
       )}
 
@@ -287,20 +333,80 @@ export default function GolesEditor({
               El otro grupo todavía no confirmó el resultado. Si cambia, revisá los goles.
             </p>
           )}
-          {message && (
-            <p
-              className={`rounded-xl border px-3.5 py-2.5 text-sm ${
-                message.type === "ok"
-                  ? "border-primary-500/20 bg-primary-500/10 text-primary-400"
-                  : "border-danger-500/20 bg-danger-500/10 text-danger-400"
-              }`}
-            >
-              {message.text}
-            </p>
+          {message && <Mensaje {...message} />}
+        </div>
+      )}
+
+      {!isAdmin && sugerir && !sugiriendo && (
+        <div className="flex flex-col gap-2">
+          {message?.type === "ok" ? (
+            <Mensaje {...message} />
+          ) : (
+            sugerir.pendiente && (
+              <p className="text-sm text-zinc-500">Mandaste una corrección: falta que la revise un admin.</p>
+            )
           )}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setMessage(null);
+              setSugiriendo(true);
+            }}
+            className="w-full"
+          >
+            {sugerir.pendiente ? "Cambiar mi corrección" : "¿Algo mal cargado? Sugerí una corrección"}
+          </Button>
+        </div>
+      )}
+
+      {!isAdmin && sugerir && sugiriendo && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-zinc-400">
+            Dejá los goles{esDesafio ? "" : " y el resultado"} como deberían haber quedado. No se cambia nada hasta que
+            lo acepte un admin.
+          </p>
+          <textarea
+            value={comentario}
+            onChange={(e) => setComentario(e.target.value)}
+            maxLength={300}
+            rows={2}
+            placeholder="Si querés, contá qué pasó (opcional)"
+            aria-label="Comentario para el admin"
+            // Sin text-sm: con menos de 16px el iPhone hace zoom al escribir.
+            className="w-full rounded-xl border border-border bg-white/5 px-3 py-2 text-white outline-none transition placeholder:text-zinc-500 focus:border-primary-400/60 focus:ring-2 focus:ring-primary-400/20"
+          />
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={volverAlGuardado} disabled={saving} className="flex-1">
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSugerir}
+              disabled={saving || golesDeMas || noCierra || (sinCambios && !comentario.trim())}
+              className="flex-1"
+            >
+              {saving ? "Enviando..." : "Enviar"}
+            </Button>
+          </div>
+          {message && <Mensaje {...message} />}
         </div>
       )}
     </div>
+  );
+}
+
+function Mensaje({ type, text }: { type: "ok" | "error"; text: string }) {
+  return (
+    <p
+      className={`rounded-xl border px-3.5 py-2.5 text-sm ${
+        type === "ok"
+          ? "border-primary-500/20 bg-primary-500/10 text-primary-400"
+          : "border-danger-500/20 bg-danger-500/10 text-danger-400"
+      }`}
+    >
+      {text}
+    </p>
   );
 }
 

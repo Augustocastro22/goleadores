@@ -34,6 +34,8 @@ import { unificarCanchas } from "@/lib/actions/admin";
 import ActionForm from "@/components/ActionForm";
 import SubmitButton from "@/components/SubmitButton";
 import GolesEditor from "./GolesEditor";
+import SugerenciasGoles, { type SugerenciaVista } from "./SugerenciasGoles";
+import type { EstadoGoles } from "@/lib/sugerencias-goles";
 import DesafioPanel, { type PropuestaResultado } from "./DesafioPanel";
 import type { Ocupado } from "./ConvocadosEditor";
 import ConvocadosEditor from "./ConvocadosEditor";
@@ -187,6 +189,51 @@ export default async function PartidoDetailPage({
     }));
   }
   const golesDeJugadores = participantes.filter((p) => p.equipo === 1).reduce((t, p) => t + p.goles, 0);
+
+  // Correcciones de goles que mandaron los jugadores (0045_sugerencias_goles.sql): el admin
+  // ve todas las pendientes; un jugador, solo si tiene una suya (la RLS deja ver solo esas).
+  let sugerencias: SugerenciaVista[] = [];
+  let miSugerenciaPendiente = false;
+  let estadoGoles: EstadoGoles | null = null;
+  if (partido.jugado && (isAdmin || soyParticipante)) {
+    const { data: sugerenciasData } = await supabase
+      .from("sugerencias_goles")
+      .select("id, autor_id, goles, goles_equipo1, goles_equipo2, comentario")
+      .eq("partido_id", id)
+      .eq("estado", "pendiente")
+      .order("created_at");
+    const filas = sugerenciasData ?? [];
+    miSugerenciaPendiente = filas.some((s) => s.autor_id === user.id);
+    if (isAdmin && filas.length > 0) {
+      const perfiles = new Map(participantes.map((p) => [p.jugador_id, p.profiles]));
+      // Alguien que mandó una y después lo sacaron del partido (corregirJugaron).
+      const faltan = filas.map((s) => s.autor_id).filter((autor) => !perfiles.has(autor));
+      if (faltan.length > 0) {
+        const { data: otros } = await supabase.from("profiles").select("*").in("id", faltan).returns<Profile[]>();
+        for (const p of otros ?? []) perfiles.set(p.id, p);
+      }
+      sugerencias = filas.map((s) => ({
+        id: s.id,
+        goles: s.goles,
+        goles_equipo1: s.goles_equipo1,
+        goles_equipo2: s.goles_equipo2,
+        comentario: s.comentario,
+        autorApodo: perfiles.get(s.autor_id)?.apodo ?? "Un jugador",
+        autorFoto: perfiles.get(s.autor_id)?.foto_url ?? null,
+      }));
+      const jugadoresGoles = participantes.map((p) => ({ jugadorId: p.jugador_id, equipo: p.equipo, goles: p.goles }));
+      const suma = (equipo: number) => jugadoresGoles.filter((j) => j.equipo === equipo).reduce((t, j) => t + j.goles, 0);
+      if (!desafio) {
+        estadoGoles = {
+          jugadores: jugadoresGoles,
+          golesEquipo1: partido.goles_otros + suma(1),
+          golesEquipo2: partido.goles_rival + suma(2),
+        };
+      } else if (desafio.marcador_mios !== null && desafio.marcador_rival !== null) {
+        estadoGoles = { jugadores: jugadoresGoles, golesEquipo1: desafio.marcador_mios, golesEquipo2: desafio.marcador_rival };
+      }
+    }
+  }
 
   const votoMvpId = (misVotos ?? []).find((v) => v.tipo === "MVP")?.jugador_votado_id ?? null;
   const votoPeorId = (misVotos ?? []).find((v) => v.tipo === "PEOR")?.jugador_votado_id ?? null;
@@ -437,6 +484,15 @@ export default async function PartidoDetailPage({
         />
       )}
 
+      {isAdmin && estadoGoles && sugerencias.length > 0 && (
+        <SugerenciasGoles
+          sugerencias={sugerencias}
+          actual={estadoGoles}
+          apodos={new Map(participantes.map((p) => [p.jugador_id, p.profiles.apodo]))}
+          grupoId={partido.grupo_id}
+        />
+      )}
+
       {!programado ? (
         <GolesEditor
           // Si cambian quiénes jugaron (corregirJugaron), arranca de nuevo con la lista nueva.
@@ -463,6 +519,11 @@ export default async function PartidoDetailPage({
           votacion={isAdmin && !partido.jugado ? { config, reglasHref } : undefined}
           nosotros={nosotros}
           interno={interno}
+          sugerir={
+            !isAdmin && soyParticipante && partido.jugado && (!desafio || desafio.marcador_mios !== null)
+              ? { pendiente: miSugerenciaPendiente }
+              : undefined
+          }
         />
       ) : (
         !isAdmin && (
