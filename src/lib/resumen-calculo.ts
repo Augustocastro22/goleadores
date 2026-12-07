@@ -388,7 +388,12 @@ export function calcularResumenGrupo(datos: DatosResumen, grupoId: string): Resu
     partidos: partidos.length,
     externos: externos.length,
     jugadores: jugados.size,
-    goles: partidos.reduce((t, p) => t + p.golesEquipo1 + (p.interno ? p.golesEquipo2 : 0), 0),
+    // Los goles del equipo: si juega contra otros, solo los que les hizo a otros (un
+    // partido entre ellos no es del equipo); si solo juega entre ellos, todos.
+    goles:
+      externos.length > 0
+        ? externos.reduce((t, p) => t + p.golesEquipo1, 0)
+        : partidos.reduce((t, p) => t + p.golesEquipo1 + p.golesEquipo2, 0),
     golesEnContra: externos.reduce((t, p) => t + p.golesEquipo2, 0),
     ganados: conteo.G,
     empatados: conteo.E,

@@ -232,7 +232,7 @@ describe("resumen del grupo", () => {
     expect(calcularResumenGrupo(datos([partido("2026-03-01", [["nico", 0]], 0), partido("2026-03-08", [["nico", 0]], 0)]), "g1")).toBeNull();
   });
 
-  it("totales: G/E/P solo contra otros; entre ellos suman todos los goles", () => {
+  it("totales: G/E/P y goles solo contra otros; si solo juegan entre ellos, todos los goles", () => {
     const r = calcularResumenGrupo(
       datos([
         partido("2026-03-01", [["nico", 2], ["lucho", 1]], 1), // G 3-1
@@ -244,9 +244,21 @@ describe("resumen del grupo", () => {
     expect(r.partidos).toBe(3);
     expect(r.externos).toBe(2);
     expect(r.jugadores).toBe(3);
-    expect(r.goles).toBe(3 + 0 + 3);
+    // El 2-1 entre ellos no suma a los goles del equipo.
+    expect(r.goles).toBe(3 + 0);
     expect(r.golesEnContra).toBe(3);
     expect([r.ganados, r.empatados, r.perdidos]).toEqual([1, 0, 1]);
+
+    const soloEntreEllos = calcularResumenGrupo(
+      datos(
+        ["03-01", "03-08", "03-15"].map((d) =>
+          partido(`2026-${d}`, [["lucho", 2]], 0, { rival: "Negros", nombre_equipo: "Blancos" }, [["fede", 1]])
+        )
+      ),
+      "g1"
+    )!;
+    expect(soloEntreEllos.externos).toBe(0);
+    expect(soloEntreEllos.goles).toBe(9);
   });
 
   it("el partido del año: la goleada más grande, o si no, el de más goles", () => {

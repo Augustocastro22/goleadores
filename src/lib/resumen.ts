@@ -70,7 +70,7 @@ export interface ResumenGrupo {
   externos: number;
   /** Cuántos jugaron al menos un partido. */
   jugadores: number;
-  /** Contra otros, los del grupo; entre ellos, todos. */
+  /** Los que le hizo a otros equipos; si solo juega entre ellos, todos los de esos partidos. */
   goles: number;
   golesEnContra: number;
   ganados: number;
