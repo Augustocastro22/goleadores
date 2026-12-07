@@ -324,6 +324,7 @@ export function tarjetasGrupo(
     id: "g-cierre",
     fondo: C.pasto,
     tinta: "clara",
+    espera: true,
     contenido: (
       <div className="absolute inset-0 overflow-hidden text-white" style={{ backgroundImage: foco(C.verde, 0.16) }}>
         <Cuerpo className="items-center">
@@ -389,4 +390,42 @@ export function tarjetasGrupo(
   });
 
   return tarjetas;
+}
+
+/**
+ * El pase entre un resumen y el del grupo que sigue: "Y ahora…" con el escudo.
+ * Pasa sola y entra al del grupo, para que no se lo pierdan.
+ */
+export function tarjetaPase(r: ResumenGrupo): Tarjeta {
+  return {
+    id: `pase-${r.grupo.id}`,
+    fondo: C.pasto,
+    tinta: "clara",
+    duracion: 3500,
+    contenido: (
+      <div className="absolute inset-0 overflow-hidden text-white" style={{ backgroundImage: foco(C.verde, 0.22) }}>
+        <Rayos color={alfa(C.verde, 0.1)} style={{ width: "180cqw", height: "180cqw", left: "-40cqw", top: "-10cqh" }} />
+        <Cuerpo className="items-center justify-center text-center">
+          <p className={s.entra} style={d(100, { ...SERIF, fontSize: "11cqw", color: C.verde, lineHeight: 1 })}>
+            Y ahora…
+          </p>
+          <div className={`${s.pop} mt-[4cqh] drop-shadow-[0_2cqw_6cqw_rgba(0,0,0,0.45)]`} style={d(350)}>
+            <Escudo grupo={r.grupo} tam={44} />
+          </div>
+          <p
+            className={`${s.entra} mt-[4cqh] uppercase`}
+            style={d(600, { ...ANTON, fontSize: r.grupo.nombre.length > 12 ? "13cqw" : "17cqw", lineHeight: 0.9 })}
+          >
+            {r.grupo.nombre}
+          </p>
+          <p className={`${s.entra} mt-[1.5cqh] font-mono font-semibold uppercase text-white/70`} style={d(800, { fontSize: "3cqw", letterSpacing: "0.18em" })}>
+            El {r.anio} del grupo
+          </p>
+          <p className={`${s.entra} absolute bottom-[7cqh] font-mono uppercase text-white/50`} style={d(1400, { fontSize: "2.8cqw", letterSpacing: "0.16em" })}>
+            Tocá para seguir →
+          </p>
+        </Cuerpo>
+      </div>
+    ),
+  };
 }

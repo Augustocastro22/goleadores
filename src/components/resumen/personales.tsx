@@ -553,6 +553,7 @@ export function tarjetasPersonales(
     id: "cierre",
     fondo: C.negro,
     tinta: "clara",
+    espera: true,
     contenido: (
       <div
         className="absolute inset-0 overflow-hidden text-white"

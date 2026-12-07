@@ -11,8 +11,10 @@ export interface Tarjeta {
   fondo: string;
   /** Color de las barras de progreso y la cruz: claro sobre fondos oscuros. */
   tinta: "clara" | "oscura";
-  /** Cuánto dura antes de pasar sola (ms). La última no pasa sola. */
+  /** Cuánto dura antes de pasar sola (ms). La última no pasa sola, salvo que haya onFin. */
   duracion?: number;
+  /** No pasa sola: espera un toque (la de cierre, con botones para compartir). */
+  espera?: boolean;
   contenido: React.ReactNode;
 }
 
@@ -29,11 +31,17 @@ const TOQUE_MS = 350;
 export default function Historias({
   tarjetas,
   onCerrar,
+  onFin,
+  accion,
   inicial = 0,
   inactivo = false,
 }: {
   tarjetas: Tarjeta[];
   onCerrar: () => void;
+  /** Al pasar de la última: sigue con otras historias (el resumen del grupo). */
+  onFin?: () => void;
+  /** Un botón más arriba, al lado de la cruz (el de la música). */
+  accion?: (tinta: Tarjeta["tinta"]) => React.ReactNode;
   /** En qué tarjeta arranca. */
   inicial?: number;
   /** Con algo abierto encima (la hoja de compartir): queda en pausa y no escucha el teclado. */
@@ -46,8 +54,11 @@ export default function Historias({
   const ultima = actual === tarjetas.length - 1;
 
   const ir = useCallback(
-    (paso: 1 | -1) => setActual((i) => Math.min(tarjetas.length - 1, Math.max(0, i + paso))),
-    [tarjetas.length]
+    (paso: 1 | -1) => {
+      if (paso === 1 && ultima && onFin) return onFin();
+      setActual((i) => Math.min(tarjetas.length - 1, Math.max(0, i + paso)));
+    },
+    [tarjetas.length, ultima, onFin]
   );
 
   useEffect(() => {
@@ -119,7 +130,7 @@ export default function Historias({
                   className={`${s.progreso} block h-full w-full ${claro ? "bg-white" : "bg-black/80"}`}
                   style={{ "--dur": `${tarjeta.duracion ?? DURACION}ms` } as React.CSSProperties}
                   onAnimationEnd={() => {
-                    if (!ultima) ir(1);
+                    if (!tarjeta.espera && (!ultima || onFin)) ir(1);
                   }}
                 />
               )}
@@ -127,17 +138,18 @@ export default function Historias({
           ))}
         </div>
 
-        <button
-          type="button"
-          data-interactivo
-          onClick={onCerrar}
-          aria-label="Cerrar"
-          className={`absolute right-2 top-[max(calc(env(safe-area-inset-top)+12px),24px)] z-10 rounded-full p-2 ${
-            claro ? "text-white/90 hover:bg-white/10" : "text-black/80 hover:bg-black/10"
-          }`}
-        >
-          <IconClose className="h-6 w-6" />
-        </button>
+        <div className="absolute right-2 top-[max(calc(env(safe-area-inset-top)+12px),24px)] z-10 flex items-center">
+          {accion?.(tarjeta.tinta)}
+          <button
+            type="button"
+            data-interactivo
+            onClick={onCerrar}
+            aria-label="Cerrar"
+            className={`rounded-full p-2 ${claro ? "text-white/90 hover:bg-white/10" : "text-black/80 hover:bg-black/10"}`}
+          >
+            <IconClose className="h-6 w-6" />
+          </button>
+        </div>
       </div>
     </div>
   );
