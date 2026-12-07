@@ -19,6 +19,8 @@ import { sugerirModoJuego } from "@/lib/modo-juego";
 import PreguntaModoJuego from "@/components/PreguntaModoJuego";
 import ContadorAnimado from "@/components/ContadorAnimado";
 import HeroProximoPartido, { type ConvocadoHero } from "@/components/partido/HeroProximoPartido";
+import AvisoResumen from "@/components/resumen/AvisoResumen";
+import { resumenVisible } from "@/lib/resumen-db";
 
 export default async function PartidosPage() {
   const { supabase, grupo, user } = await requireGrupo();
@@ -179,6 +181,9 @@ export default async function PartidosPage() {
   const empatados = resultados.filter((r) => r === "E").length;
   const perdidos = resultados.filter((r) => r === "P").length;
 
+  // El resumen de temporada: del 23/12 al 31/1 para todos; antes, solo el dueño (ver resumenVisible).
+  const temporada = resumenVisible(user.email);
+
   return (
     <div>
       <PushBanner />
@@ -211,6 +216,8 @@ export default async function PartidosPage() {
           )}
         </div>
       </div>
+
+      {temporada && <AvisoResumen anio={temporada.anio} vistaPrevia={temporada.vistaPrevia} />}
 
       {correcciones.length > 0 && <AvisoCorreccionesGoles correcciones={correcciones} />}
 

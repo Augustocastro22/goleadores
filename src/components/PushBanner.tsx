@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import PushInstrucciones from "@/components/PushInstrucciones";
-import { IconBell } from "@/components/icons";
+import { IconBell, IconClose } from "@/components/icons";
 import { usePushSubscription, type PushEstado } from "@/lib/push/use-push-subscription";
 
 const DISMISSED_KEY = "push-banner-dismissed-at";
@@ -20,6 +20,7 @@ const ESTADOS_VISIBLES: PushEstado[] = ["inactivo", "requiere-instalar", "navega
 export default function PushBanner() {
   const { estado, plataforma, working, error, activar } = usePushSubscription();
   const [dismissed, setDismissed] = useState(true);
+  const [verComo, setVerComo] = useState(false);
 
   useEffect(() => {
     async function cargar() {
@@ -45,44 +46,45 @@ export default function PushBanner() {
   }
 
   return (
-    <div className="mb-4 overflow-hidden rounded-2xl border border-primary-500/40 bg-gradient-to-br from-primary-500/15 to-primary-500/5 p-4 shadow-lg shadow-primary-500/10">
-      <div className="flex items-start gap-3">
-        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-500/20 text-primary-400">
-          <span className="absolute inset-0 animate-ping rounded-full bg-primary-500/20" />
-          <IconBell className="relative h-6 w-6" />
+    <div className="mb-4 rounded-2xl border border-primary-500/30 bg-primary-500/10 px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-500/20 text-primary-400">
+          <IconBell className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-bold text-white">No te pierdas el partido</p>
-          <p className="mt-0.5 text-sm text-zinc-300">
-            Sin notificaciones no te enterás cuando te convocan, y podés quedar afuera.
+          <p className="text-sm font-bold text-white">Activá las notificaciones</p>
+          <p className="text-xs text-zinc-400">
+            Para enterarte cuando te convocan.{" "}
+            {estado !== "inactivo" && (
+              <button
+                type="button"
+                onClick={() => setVerComo((v) => !v)}
+                className="font-semibold text-primary-400 hover:text-primary-300"
+              >
+                ¿Cómo?
+              </button>
+            )}
           </p>
         </div>
+        {estado === "inactivo" && (
+          <Button type="button" onClick={activar} disabled={working} size="sm" className="shrink-0">
+            {working ? "Activando..." : "Activar"}
+          </Button>
+        )}
+        <button
+          type="button"
+          onClick={masTarde}
+          aria-label="Más tarde"
+          className="shrink-0 rounded-full p-1 text-zinc-500 transition hover:text-zinc-300"
+        >
+          <IconClose className="h-4 w-4" />
+        </button>
       </div>
 
-      <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
-        <span className="text-lg">⚽</span>
-        <div className="min-w-0 text-xs">
-          <p className="font-semibold text-white">Te convocaron al partido del jueves</p>
-          <p className="text-zinc-500">Confirmá tu lugar antes de que lo ocupen</p>
-        </div>
-      </div>
-
-      {estado === "inactivo" ? (
-        <Button type="button" onClick={activar} disabled={working} className="mt-3 w-full">
-          {working ? "Activando..." : "Activar notificaciones"}
-        </Button>
-      ) : (
-        <PushInstrucciones estado={estado} plataforma={plataforma} className="mt-3 text-xs text-zinc-300" />
+      {estado !== "inactivo" && verComo && (
+        <PushInstrucciones estado={estado} plataforma={plataforma} className="mt-2 text-xs text-zinc-300" />
       )}
       {error && <p className="mt-2 text-xs text-danger-400">{error}</p>}
-
-      <button
-        type="button"
-        onClick={masTarde}
-        className="mt-2 w-full py-1 text-center text-xs text-zinc-500 transition hover:text-zinc-300"
-      >
-        Más tarde
-      </button>
     </div>
   );
 }

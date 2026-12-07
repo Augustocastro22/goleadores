@@ -1,0 +1,230 @@
+/* Resumen de temporada: animaciones de las tarjetas. Cada tarjeta se monta de
+   nuevo al llegar a ella, así que las animaciones arrancan cada vez. El
+   retardo de cada pieza va en --d (ej. style={{ "--d": "300ms" }}). */
+
+.marco {
+  container-type: size;
+}
+
+/* Grano de papel/impresión sobre todo el fondo. */
+.grano::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.entra {
+  animation: entra 700ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms) both;
+}
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+.pop {
+  animation: pop 750ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0ms) both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(var(--rot-desde, -8deg));
+  }
+}
+
+.sube {
+  animation: sube 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+@keyframes sube {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+}
+
+.desdeIzq {
+  animation: desde-izq 800ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms) both;
+}
+@keyframes desde-izq {
+  from {
+    opacity: 0;
+    transform: translateX(-60%) rotate(-14deg);
+  }
+}
+.desdeDer {
+  animation: desde-der 800ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms) both;
+}
+@keyframes desde-der {
+  from {
+    opacity: 0;
+    transform: translateX(60%) rotate(14deg);
+  }
+}
+
+.gira {
+  animation: gira 40s linear infinite;
+}
+.giraRapido {
+  animation: gira 18s linear infinite;
+}
+@keyframes gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.flota {
+  animation: flota 4s ease-in-out var(--d, 0ms) infinite alternate;
+}
+@keyframes flota {
+  to {
+    transform: translateY(-10px) rotate(var(--rot-flota, 2deg));
+  }
+}
+
+/* Pelotas que caen y rebotan detrás del número de goles. */
+.cae {
+  animation: cae 1100ms cubic-bezier(0.5, 0, 0.75, 0) var(--d, 0ms) both;
+}
+@keyframes cae {
+  0% {
+    transform: translateY(-120cqh) rotate(0deg);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(0) rotate(260deg);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+  85% {
+    transform: translateY(-6cqh) rotate(300deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  100% {
+    transform: translateY(0) rotate(320deg);
+    opacity: 1;
+  }
+}
+
+/* Cada partido de la grilla de presencias. */
+.punto {
+  animation: punto 420ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0ms) both;
+}
+@keyframes punto {
+  from {
+    transform: scale(0);
+  }
+}
+
+.barra {
+  transform-origin: bottom;
+  animation: barra 1000ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+@keyframes barra {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* La racha: bloques que se prenden uno atrás del otro. */
+.mecha {
+  animation: mecha 300ms ease-out var(--d, 0ms) both;
+}
+@keyframes mecha {
+  from {
+    background: rgba(255, 255, 255, 0.15);
+    box-shadow: none;
+    transform: scaleY(0.6);
+  }
+}
+
+/* Rayas de velocidad que avanzan. */
+.rayas {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.035) 0 14px,
+    transparent 14px 46px
+  );
+  background-size: 200% 200%;
+  animation: rayas 6s linear infinite;
+}
+@keyframes rayas {
+  to {
+    background-position: 160px 0;
+  }
+}
+
+/* Brillo holográfico que cruza la carta final. */
+.holo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.55) 45%,
+    rgba(255, 210, 120, 0.35) 50%,
+    rgba(140, 220, 255, 0.35) 55%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  mix-blend-mode: soft-light;
+  animation: holo 3.2s ease-in-out 900ms infinite;
+}
+@keyframes holo {
+  0% {
+    background-position: 130% 0;
+  }
+  60%,
+  100% {
+    background-position: -40% 0;
+  }
+}
+
+/* La barra de progreso de cada historia. */
+.progreso {
+  animation: progreso var(--dur, 7s) linear both;
+  transform-origin: left;
+}
+@keyframes progreso {
+  from {
+    transform: scaleX(0);
+  }
+}
+.pausado,
+.pausado * {
+  animation-play-state: paused !important;
+}
+
+.late {
+  animation: late 1.6s ease-in-out infinite;
+}
+@keyframes late {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entra,
+  .pop,
+  .sube,
+  .desdeIzq,
+  .desdeDer,
+  .gira,
+  .giraRapido,
+  .flota,
+  .cae,
+  .punto,
+  .barra,
+  .mecha,
+  .rayas,
+  .holo,
+  .late {
+    animation: none;
+  }
+}

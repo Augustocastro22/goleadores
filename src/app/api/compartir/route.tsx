@@ -7,6 +7,8 @@ import type { Profile, RankingRow } from "@/lib/types";
 import { leerFiltroPartidos } from "@/lib/tipos-partido";
 import { esPartidoInterno, getConfig, nombresDelPartido } from "@/lib/config";
 import type { DesafioVista } from "@/lib/desafios";
+import { imagenResumenGrupo, imagenResumenPersonal } from "@/lib/compartir/imagen-resumen";
+import { cargarResumen, resumenVisible } from "@/lib/resumen-db";
 
 const TITULOS = {
   todos: "Tabla de goleadores",
@@ -18,6 +20,7 @@ const TITULOS = {
  * Imagen para compartir (ver src/components/Compartir.tsx):
  *   ?que=goleadores&grupo=<id>&formato=historia|cuadrado[&filtro=rivales|entre_nosotros][&estilo=podio|lista]
  *   ?que=partido&partido=<id>&formato=historia|cuadrado[&vista=resultado|convocados]
+ *   ?que=resumen&formato=… y ?que=resumen-grupo&grupo=<id>&formato=… (resumen de temporada; sin opciones)
  * y, en las dos, &nombres=apodos|completos, &diseno=cancha|marco|franjas|rayos y &color=<6 dígitos hex>.
  * Solo para miembros del grupo: los datos salen con la sesión de quien la
  * pide, así que las RPC deciden qué puede ver.
@@ -148,10 +151,35 @@ async function imagenDePartido(request: NextRequest, formato: Formato) {
   return imagen;
 }
 
+/** La carta del resumen de temporada (que=resumen) o el afiche de premios del grupo (que=resumen-grupo). */
+async function imagenDeResumen(request: NextRequest, formato: Formato) {
+  const params = request.nextUrl.searchParams;
+  const ctx = await getContexto();
+  if (!ctx.user) return NextResponse.json({ error: "No autenticado." }, { status: 401 });
+  // El año sale de la fecha (no del pedido): fuera de época solo lo ve el dueño, como /resumen.
+  const anio = resumenVisible(ctx.user.email)?.anio;
+  if (anio === undefined) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+
+  let imagen: Response;
+  if (params.get("que") === "resumen-grupo") {
+    const grupo = ctx.grupos.find((g) => g.id === params.get("grupo"));
+    const r = grupo ? (await cargarResumen(ctx.supabase, ctx.user.id, [grupo], anio)).grupos[0] : null;
+    if (!r) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+    imagen = await imagenResumenGrupo({ formato, r });
+  } else {
+    const { personal } = await cargarResumen(ctx.supabase, ctx.user.id, ctx.grupos, anio);
+    if (!personal) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+    imagen = await imagenResumenPersonal({ formato, r: personal });
+  }
+  imagen.headers.set("Cache-Control", "private, no-store");
+  return imagen;
+}
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const formato: Formato = params.get("formato") === "cuadrado" ? "cuadrado" : "historia";
   if (params.get("que") === "partido") return imagenDePartido(request, formato);
+  if (params.get("que") === "resumen" || params.get("que") === "resumen-grupo") return imagenDeResumen(request, formato);
   if (params.get("que") !== "goleadores") return NextResponse.json({ error: "Imagen inválida." }, { status: 400 });
 
   const ctx = await getContexto();

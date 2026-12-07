@@ -4,6 +4,7 @@ import { cerrarDesempatesVencidos, cerrarVotacionSiCorresponde } from "@/lib/vot
 import { avisarDesafio } from "@/lib/desafios-avisos";
 import { recordarConfirmaciones } from "@/lib/recordatorios";
 import { recordarVotaciones } from "@/lib/recordatorios-votacion";
+import { avisarResumen } from "@/lib/resumen-aviso";
 
 /**
  * Corre una vez por día (ver vercel.json). Cierra por vencimiento las
@@ -50,10 +51,14 @@ export async function GET(request: NextRequest) {
   // Votaciones abiertas: a los que no votaron y al admin, cuántos faltan y cuándo cierra.
   const recordadosVotacion = await recordarVotaciones();
 
+  // El día que sale el resumen de temporada (RESUMEN_SALIDA): la notificación, una sola vez.
+  const avisadosResumen = await avisarResumen();
+
   return NextResponse.json({
     cerrados: (partidos ?? []).length,
     desafios: (desafiosVencidos ?? []).length,
     recordados,
     recordadosVotacion,
+    avisadosResumen,
   });
 }
