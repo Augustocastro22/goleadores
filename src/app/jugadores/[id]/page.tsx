@@ -5,11 +5,14 @@ import { getConfig, nombresDelPartido } from "@/lib/config";
 import type { Profile, RankingRow, Rol } from "@/lib/types";
 import { calcularResultado, RESULTADO_CLASS, RESULTADO_PLURAL, type Resultado } from "@/lib/resultado";
 import Card from "@/components/ui/Card";
-import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
 import Insignias, { type Insignia } from "@/components/Insignias";
 import { IconChevronRight } from "@/components/icons";
 import { leerFiltroPartidos, type FiltroPartidos } from "@/lib/tipos-partido";
+import { cargarCartas } from "@/lib/carta-db";
+import CartaJugador from "@/components/carta/CartaJugador";
+import ComoSeCalcula from "@/components/carta/ComoSeCalcula";
+import { BotonCompartir } from "@/components/Compartir";
 
 interface PartidoJugadoRow {
   partido_id: string;
@@ -58,7 +61,7 @@ export default async function JugadorDetallePage({
   const rol = membresia.rol as Rol;
   const { vota_mvp: votaMvp, vota_peor: votaPeor } = config;
 
-  const [goleadoresRes, mvpRes, peorRes, misPartidosRes, todosPartidosRes] = await Promise.all([
+  const [goleadoresRes, mvpRes, peorRes, misPartidosRes, todosPartidosRes, { anio, cartas }] = await Promise.all([
     supabase.rpc("get_goleadores", { p_grupo_id: grupo.id }),
     supabase.rpc("get_ranking_votos", { p_grupo_id: grupo.id, p_tipo: "MVP" }),
     supabase.rpc("get_ranking_votos", { p_grupo_id: grupo.id, p_tipo: "PEOR" }),
@@ -74,7 +77,9 @@ export default async function JugadorDetallePage({
       .eq("grupo_id", grupo.id)
       .eq("jugado", true)
       .order("fecha", { ascending: true }),
+    cargarCartas(supabase, grupo),
   ]);
+  const carta = cartas.get(id) ?? null;
 
   const goleadores = (goleadoresRes.data ?? []) as RankingRow[];
   const mvpRows = (mvpRes.data ?? []) as RankingRow[];
@@ -275,7 +280,23 @@ export default async function JugadorDetallePage({
       </Link>
 
       <Card className="flex flex-col items-center gap-3 p-6 text-center">
-        <Avatar src={jugador.foto_url} alt={jugador.apodo} size={96} />
+        <CartaJugador
+          carta={carta}
+          apodo={jugador.apodo}
+          fotoUrl={jugador.foto_url}
+          pie={`${grupo.nombre}
+${anio}`}
+          className="w-[230px]"
+        />
+        {carta?.media != null && (
+            <BotonCompartir
+              etiqueta="Compartir carta"
+              ruta={`/api/compartir?que=carta&jugador=${id}`}
+              titulo={`La carta de ${jugador.apodo}`}
+            archivo={`carta-${jugador.apodo.toLowerCase()}`}
+          />
+        )}
+        <ComoSeCalcula anio={anio} partidos={carta?.partidos ?? 0} />
         <div>
           <p className="text-lg font-bold text-white">
             {jugador.nombre} {jugador.apellido}

@@ -76,7 +76,7 @@ export const DIFERENCIA_GOLEADA = 3;
 /** Un premio con más empatados que esto no tiene ganador (no es de nadie). */
 const MAX_EMPATADOS = 2;
 
-interface Partido {
+export interface Partido {
   fila: PartidoFila;
   /** Entre ellos: alguien del grupo en el segundo equipo (o con los nombres de los dos equipos). */
   interno: boolean;
@@ -86,7 +86,7 @@ interface Partido {
   golesDe: Map<string, number>;
 }
 
-function armarPartidos(datos: DatosResumen): Partido[] {
+export function armarPartidos(datos: DatosResumen): Partido[] {
   const filasDe = new Map<string, JugadorFila[]>();
   for (const j of datos.jugadores) {
     const lista = filasDe.get(j.partido_id) ?? [];
@@ -116,7 +116,7 @@ function armarPartidos(datos: DatosResumen): Partido[] {
 }
 
 /** El resultado visto desde un equipo. */
-function resultadoDe(p: Partido, equipo: 1 | 2): Resultado {
+export function resultadoDe(p: Partido, equipo: 1 | 2): Resultado {
   return equipo === 1 ? calcularResultado(p.golesEquipo1, p.golesEquipo2) : calcularResultado(p.golesEquipo2, p.golesEquipo1);
 }
 
@@ -129,7 +129,7 @@ function inicioEnGrupo(grupo: GrupoDatos, jugadorId: string, partidos: Partido[]
 }
 
 /** Los partidos que pudo jugar (desde que empezó en el grupo). */
-function posiblesEnGrupo(grupo: GrupoDatos, jugadorId: string, partidos: Partido[]): Partido[] {
+export function posiblesEnGrupo(grupo: GrupoDatos, jugadorId: string, partidos: Partido[]): Partido[] {
   const inicio = inicioEnGrupo(grupo, jugadorId, partidos);
   return inicio ? partidos.filter((p) => p.fila.fecha >= inicio) : [];
 }
@@ -155,7 +155,7 @@ function masRepetido(nombres: string[], minimo: number): { nombre: string; veces
 }
 
 /** La racha más larga de `true` seguidos, con dónde empieza y termina. */
-function rachaMasLarga(presencias: boolean[]): { largo: number; desde: number; hasta: number } {
+export function rachaMasLarga(presencias: boolean[]): { largo: number; desde: number; hasta: number } {
   let mejor = { largo: 0, desde: -1, hasta: -1 };
   let largo = 0;
   presencias.forEach((jugo, i) => {

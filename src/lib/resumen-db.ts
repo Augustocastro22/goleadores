@@ -61,14 +61,17 @@ function trozos<T>(lista: T[], tam: number): T[][] {
   return res;
 }
 
-export async function cargarResumen(
+/**
+ * Todo lo del año de unos grupos, como lo usan las cuentas (resumen y carta).
+ * null si no hubo partidos. `incluir`: personas que van aunque no hayan jugado.
+ */
+export async function cargarDatosAnio(
   supabase: SupabaseClient,
-  yoId: string,
   grupos: GrupoBasico[],
-  anio: number
-): Promise<ResumenCompleto> {
-  const vacio = { anio, personal: null, grupos: [] };
-  if (grupos.length === 0) return vacio;
+  anio: number,
+  incluir: string[] = []
+): Promise<DatosResumen | null> {
+  if (grupos.length === 0) return null;
   const desde = `${anio}-01-01`;
   const hasta = `${anio}-12-31`;
 
@@ -117,7 +120,7 @@ export async function cargarResumen(
       })
     ),
   ]);
-  if (partidos.length === 0) return vacio;
+  if (partidos.length === 0) return null;
 
   // Los jugadores de cada partido, de a tandas (un pedido con miles de ids no entra en la URL).
   const jugadores = (
@@ -138,7 +141,7 @@ export async function cargarResumen(
     )
   ).flat();
 
-  const idsPersonas = [...new Set([yoId, ...jugadores.map((j) => j.jugador_id)])];
+  const idsPersonas = [...new Set([...incluir, ...jugadores.map((j) => j.jugador_id)])];
   const perfiles = (
     await Promise.all(
       trozos(idsPersonas, 100).map(async (ids) => {
@@ -151,7 +154,7 @@ export async function cargarResumen(
     perfiles.map((p) => [p.id, { id: p.id, apodo: p.apodo, fotoUrl: p.foto_url }])
   );
 
-  const datos: DatosResumen = {
+  return {
     anio,
     grupos: porGrupo.map((g) => g.datos),
     partidos,
@@ -160,6 +163,16 @@ export async function cargarResumen(
     personas,
     canchas: Object.fromEntries(porGrupo.flatMap((g) => g.canchas.map((c) => [c.id, c.nombre]))),
   };
+}
+
+export async function cargarResumen(
+  supabase: SupabaseClient,
+  yoId: string,
+  grupos: GrupoBasico[],
+  anio: number
+): Promise<ResumenCompleto> {
+  const datos = await cargarDatosAnio(supabase, grupos, anio, [yoId]);
+  if (!datos) return { anio, personal: null, grupos: [] };
   return {
     anio,
     personal: calcularResumenPersonal(datos, yoId),

@@ -1,0 +1,37 @@
+/* La forma de la carta: esquinas de arriba cortadas y punta abajo. */
+.forma {
+  clip-path: polygon(0 7%, 9% 0, 91% 0, 100% 7%, 100% 85%, 50% 100%, 0 85%);
+}
+
+/* Brillo que cruza las de oro. */
+.brillo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.6) 45%,
+    rgba(255, 220, 140, 0.35) 50%,
+    rgba(150, 220, 255, 0.35) 55%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  mix-blend-mode: soft-light;
+  animation: brillo 3.6s ease-in-out 600ms infinite;
+}
+@keyframes brillo {
+  0% {
+    background-position: 130% 0;
+  }
+  60%,
+  100% {
+    background-position: -40% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brillo {
+    animation: none;
+  }
+}
