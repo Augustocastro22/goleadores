@@ -9,7 +9,7 @@ import {
 
 /*
  * La carta de jugador: una media del 45 al 95 y seis atributos del 40 al 99,
- * con lo que jugó en el año en un grupo. Al estilo de las cartas de los
+ * con todo lo que jugó en un grupo. Al estilo de las cartas de los
  * juegos de fútbol: bronce hasta 64, plata de 65 a 74 y oro desde 75.
  *
  * Las escalas son fijas (no contra el resto del grupo): un 80 vale lo mismo
@@ -27,7 +27,6 @@ export interface Atributo {
 
 export interface Carta {
   jugadorId: string;
-  anio: number;
   partidos: number;
   /** null con menos de MIN_PARTIDOS_CARTA: todavía no hay con qué medirlo. */
   media: number | null;
@@ -131,7 +130,6 @@ function cartaDe(
   const media = medible ? mediaDe(lista) : null;
   return {
     jugadorId,
-    anio: datos.anio,
     partidos: jugados.length,
     media,
     nivel: media === null ? null : nivelDe(media),
@@ -139,7 +137,7 @@ function cartaDe(
   };
 }
 
-/** Las cartas de todos los que jugaron en el grupo en el año (y de los miembros que no jugaron). */
+/** Las cartas de todos los que jugaron en el grupo (y de los miembros que no jugaron). */
 export function calcularCartas(datos: DatosResumen, grupoId: string): Map<string, Carta> {
   const grupo = datos.grupos.find((g) => g.id === grupoId);
   const cartas = new Map<string, Carta>();

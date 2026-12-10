@@ -65,15 +65,26 @@ function trozos<T>(lista: T[], tam: number): T[][] {
  * Todo lo del año de unos grupos, como lo usan las cuentas (resumen y carta).
  * null si no hubo partidos. `incluir`: personas que van aunque no hayan jugado.
  */
-export async function cargarDatosAnio(
+export function cargarDatosAnio(
   supabase: SupabaseClient,
   grupos: GrupoBasico[],
   anio: number,
   incluir: string[] = []
 ): Promise<DatosResumen | null> {
+  return cargarDatosPeriodo(supabase, grupos, { anio, desde: `${anio}-01-01`, hasta: `${anio}-12-31` }, incluir);
+}
+
+/**
+ * Lo mismo que cargarDatosAnio, entre dos fechas cualesquiera (la carta usa
+ * todo lo jugado en el grupo). anio queda en los datos tal cual se pasa.
+ */
+export async function cargarDatosPeriodo(
+  supabase: SupabaseClient,
+  grupos: GrupoBasico[],
+  { anio, desde, hasta }: { anio: number; desde: string; hasta: string },
+  incluir: string[] = []
+): Promise<DatosResumen | null> {
   if (grupos.length === 0) return null;
-  const desde = `${anio}-01-01`;
-  const hasta = `${anio}-12-31`;
 
   const [partidos, porGrupo] = await Promise.all([
     todas<PartidoFila>((a, b) =>

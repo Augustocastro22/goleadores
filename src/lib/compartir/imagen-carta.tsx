@@ -75,7 +75,6 @@ export async function imagenCarta({
             <div style={{ display: "flex", fontSize: 4.4 * u, letterSpacing: 2, marginTop: 2.5 * u, textTransform: "uppercase" }}>
               {grupo}
             </div>
-            <div style={{ display: "flex", fontSize: 4.4 * u, letterSpacing: 2, marginTop: 0.5 * u }}>{String(carta.anio)}</div>
           </div>
           <div
             style={{
@@ -135,7 +134,7 @@ export async function imagenCarta({
         background: `radial-gradient(circle at 50% 46%, ${alfa(c.fondo, 0.22)}, transparent 62%), ${C.noche}`,
       }}
     >
-      {historia && <div style={{ display: "flex", fontSize: 40, letterSpacing: 6, color: c.fondo }}>{`MI CARTA ${carta.anio}`}</div>}
+      {historia && <div style={{ display: "flex", fontSize: 40, letterSpacing: 6, color: c.fondo }}>MI CARTA</div>}
       {cartaJsx}
       <div style={{ display: "flex", fontSize: historia ? 36 : 26, color: C.verde, marginTop: historia ? 0 : 16 }}>goleadores.ar</div>
     </div>,

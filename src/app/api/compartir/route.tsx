@@ -178,13 +178,13 @@ async function imagenDeResumen(request: NextRequest, formato: Formato) {
   return imagen;
 }
 
-/** La carta de un jugador del grupo activo, con lo jugado en el año. */
+/** La carta de un jugador del grupo activo, con todo lo jugado en el grupo. */
 async function imagenDeCarta(request: NextRequest, formato: Formato) {
   const ctx = await getContexto();
   if (!ctx.user) return NextResponse.json({ error: "No autenticado." }, { status: 401 });
   if (!ctx.grupo) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   const jugadorId = request.nextUrl.searchParams.get("jugador") ?? "";
-  const [{ cartas }, { data: perfil }] = await Promise.all([
+  const [cartas, { data: perfil }] = await Promise.all([
     cargarCartas(ctx.supabase, ctx.grupo),
     ctx.supabase.from("profiles").select("apodo, foto_url").eq("id", jugadorId).maybeSingle(),
   ]);

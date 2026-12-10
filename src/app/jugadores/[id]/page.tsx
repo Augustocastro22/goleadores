@@ -62,7 +62,7 @@ export default async function JugadorDetallePage({
   const rol = membresia.rol as Rol;
   const { vota_mvp: votaMvp, vota_peor: votaPeor } = config;
 
-  const [goleadoresRes, mvpRes, peorRes, misPartidosRes, todosPartidosRes, { anio, cartas }] = await Promise.all([
+  const [goleadoresRes, mvpRes, peorRes, misPartidosRes, todosPartidosRes, cartas] = await Promise.all([
     supabase.rpc("get_goleadores", { p_grupo_id: grupo.id }),
     supabase.rpc("get_ranking_votos", { p_grupo_id: grupo.id, p_tipo: "MVP" }),
     supabase.rpc("get_ranking_votos", { p_grupo_id: grupo.id, p_tipo: "PEOR" }),
@@ -285,8 +285,7 @@ export default async function JugadorDetallePage({
           carta={carta}
           apodo={jugador.apodo}
           fotoUrl={jugador.foto_url}
-          pie={`${grupo.nombre}
-${anio}`}
+          pie={grupo.nombre}
           className="w-[230px]"
         />
         {carta?.media != null && (
@@ -297,7 +296,7 @@ ${anio}`}
             archivo={`carta-${jugador.apodo.toLowerCase()}`}
           />
         )}
-        <ComoSeCalcula anio={anio} partidos={carta?.partidos ?? 0} />
+        <ComoSeCalcula partidos={carta?.partidos ?? 0} />
         <div>
           <p className="text-lg font-bold text-white">
             {jugador.nombre} {jugador.apellido}
@@ -339,7 +338,7 @@ ${anio}`}
 
       {carta?.media != null && (
         <section>
-          <h2 className="mb-3 text-lg font-bold text-white">Atributos {anio}</h2>
+          <h2 className="mb-3 text-lg font-bold text-white">Atributos</h2>
           <Card className="px-4 py-3">
             <RadarAtributos carta={carta} />
           </Card>

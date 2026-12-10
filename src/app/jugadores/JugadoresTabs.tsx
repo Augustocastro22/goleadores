@@ -23,7 +23,6 @@ export default function JugadoresTabs({
   votaMvp,
   votaPeor,
   cartas,
-  anio,
   tabInicial,
 }: {
   jugadores: Miembro[];
@@ -33,7 +32,6 @@ export default function JugadoresTabs({
   votaMvp: boolean;
   votaPeor: boolean;
   cartas: Record<string, Carta>;
-  anio: number;
   tabInicial: Tab;
 }) {
   const [tab, setTab] = useState<Tab>(tabInicial);
@@ -49,7 +47,7 @@ export default function JugadoresTabs({
         {tab === "plantel"
           ? "El plantel completo del grupo."
           : tab === "cartas"
-            ? `La carta de cada uno, con lo jugado en el ${anio}. Tocá una para ver el perfil y cómo se calcula.`
+            ? "La carta de cada uno. Tocá una para ver el perfil y cómo se calcula."
             : "Elegí cuántos juegan y la formación, ubicá al plantel y compartí la imagen. Para un partido, entrá al partido y tocá La cancha."}
       </p>
 

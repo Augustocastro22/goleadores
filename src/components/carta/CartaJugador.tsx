@@ -21,8 +21,7 @@ export default function CartaJugador({
   carta: Carta | null;
   apodo: string;
   fotoUrl: string | null;
-  /** Debajo de la media, en renglones: el grupo y el año ("Martes FC
-2026"). */
+  /** Debajo de la media: el nombre del grupo. */
   pie?: string;
   /** La del plantel: sin atributos. */
   mini?: boolean;

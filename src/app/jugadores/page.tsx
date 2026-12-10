@@ -12,7 +12,7 @@ export default async function JugadoresPage({
   const { tab } = await searchParams;
   const { supabase, grupo } = await requireGrupo();
 
-  const [jugadores, goleadoresRes, mvpRes, peorRes, config, { anio, cartas }] = await Promise.all([
+  const [jugadores, goleadoresRes, mvpRes, peorRes, config, cartas] = await Promise.all([
     getMiembros(supabase, grupo.id),
     supabase.rpc("get_goleadores", { p_grupo_id: grupo.id }),
     supabase.rpc("get_ranking_votos", { p_grupo_id: grupo.id, p_tipo: "MVP" }),
@@ -30,7 +30,6 @@ export default async function JugadoresPage({
       votaMvp={config.vota_mvp}
       votaPeor={config.vota_peor}
       cartas={Object.fromEntries(cartas)}
-      anio={anio}
       tabInicial={tab === "formacion" || tab === "cartas" ? tab : "plantel"}
     />
   );
