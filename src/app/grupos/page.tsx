@@ -6,6 +6,7 @@ import {
   cancelarSolicitud,
   crearGrupo,
   salirDelGrupo,
+  restaurarGrupo,
   unirseGrupo,
 } from "@/lib/actions/grupos";
 import Card from "@/components/ui/Card";
@@ -37,8 +38,19 @@ export default async function GruposPage() {
     grupos: { nombre: string; logo_url: string | null } | null;
   }[];
 
+  // Los eliminados en los últimos 30 días que puede restaurar (ver 0048_eliminar_grupo.sql).
+  const { data: eliminadosRaw } = await supabase.rpc("get_grupos_eliminados");
+  const eliminados = (eliminadosRaw ?? []) as {
+    id: string;
+    nombre: string;
+    logo_url: string | null;
+    eliminado_en: string;
+    eliminado_por_apodo: string | null;
+    dias_restantes: number;
+  }[];
+
   // Cuántos miembros y admins tiene cada grupo, para saber qué pasa si sale:
-  // si es el último se borra el grupo; si es el único admin, primero tiene
+  // si es el último se elimina el grupo; si es el único admin, primero tiene
   // que nombrar a otro.
   const { data: membresias } = grupos.length
     ? await supabase
@@ -108,7 +120,7 @@ export default async function GruposPage() {
                         <ConfirmSubmitButton
                           confirmMessage={
                             soyElUnico
-                              ? `Sos el único miembro de ${g.nombre}. Si salís, el grupo se borra con todos sus partidos, estadísticas y encuestas. No se puede deshacer.`
+                              ? `Sos el único miembro de ${g.nombre}. Si salís, el grupo se elimina con todos sus partidos, estadísticas y encuestas. Lo podés restaurar desde acá durante 30 días.`
                               : `¿Salir de ${g.nombre}? Para volver vas a necesitar un link de invitación.`
                           }
                           confirmLabel={soyElUnico ? "Salir y borrar" : "Salir"}
@@ -159,6 +171,35 @@ export default async function GruposPage() {
                 </ActionForm>
               </div>
             ))}
+          </Card>
+        </div>
+      )}
+
+      {eliminados.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-semibold text-danger-400">Eliminados</p>
+          <Card className="divide-y divide-border overflow-hidden py-1">
+            {eliminados.map((g) => {
+              const dias = g.dias_restantes;
+              return (
+                <div key={g.id} className="flex items-center gap-3 px-4 py-3">
+                  <GrupoLogo src={g.logo_url} nombre={g.nombre} size={44} className="opacity-50 grayscale" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-zinc-300">{g.nombre}</p>
+                    <p className="text-xs text-zinc-500">
+                      {g.eliminado_por_apodo ? `Lo eliminó ${g.eliminado_por_apodo}. ` : ""}
+                      Se borra para siempre en {dias} {dias === 1 ? "día" : "días"}.
+                    </p>
+                  </div>
+                  <ActionForm action={restaurarGrupo} className="flex shrink-0 flex-col items-end gap-1">
+                    <input type="hidden" name="grupo_id" value={g.id} />
+                    <SubmitButton pendingText="Restaurando…" size="sm" variant="secondary">
+                      Restaurar
+                    </SubmitButton>
+                  </ActionForm>
+                </div>
+              );
+            })}
           </Card>
         </div>
       )}

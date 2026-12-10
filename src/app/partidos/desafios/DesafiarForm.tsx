@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { buscarGrupoParaDesafiar, crearDesafio } from "@/lib/actions/desafios";
+import { proponerDesafio } from "@/lib/actions/propuestas-desafio";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import GrupoLogo from "@/components/ui/GrupoLogo";
@@ -14,9 +15,19 @@ import SubmitButton from "@/components/SubmitButton";
 /**
  * Desafiar a otro grupo en dos pasos: primero se pega el código y se ve a
  * qué grupo corresponde (nombre y escudo), después se completa cuándo y
- * dónde y se manda.
+ * dónde y se manda. Un jugador que no es admin lo propone: les llega a los
+ * admins de su grupo, que lo aprueban (ver PropuestasDesafio).
  */
-export default function DesafiarForm({ hoy, canchas }: { hoy: string; canchas: { nombre: string }[] }) {
+export default function DesafiarForm({
+  hoy,
+  canchas,
+  esAdmin,
+}: {
+  hoy: string;
+  canchas: { nombre: string }[];
+  esAdmin: boolean;
+}) {
+  const titulo = esAdmin ? "Desafiar a un grupo" : "Proponer un desafío";
   const [abierto, setAbierto] = useState(false);
   const [codigo, setCodigo] = useState("");
   const [rival, setRival] = useState<{
@@ -46,8 +57,8 @@ export default function DesafiarForm({ hoy, canchas }: { hoy: string; canchas: {
 
   if (!abierto) {
     return (
-      <Button type="button" onClick={() => setAbierto(true)} className="w-full">
-        Desafiar a un grupo
+      <Button type="button" onClick={() => setAbierto(true)} className="w-full" variant={esAdmin ? "primary" : "secondary"}>
+        {titulo}
       </Button>
     );
   }
@@ -55,7 +66,7 @@ export default function DesafiarForm({ hoy, canchas }: { hoy: string; canchas: {
   return (
     <Card className="p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-bold text-white">Desafiar a un grupo</h2>
+        <h2 className="font-bold text-white">{titulo}</h2>
         <button type="button" onClick={cerrar} className="text-xs font-semibold text-zinc-400 hover:text-white">
           Cancelar
         </button>
@@ -77,7 +88,7 @@ export default function DesafiarForm({ hoy, canchas }: { hoy: string; canchas: {
               onChange={(e) => setCodigo(e.target.value)}
               required
               autoComplete="off"
-              placeholder="Te lo pasa un admin del otro grupo"
+              placeholder={esAdmin ? "Te lo pasa un admin del otro grupo" : "Te lo pasa alguien del otro grupo"}
             />
           </Label>
           {error && <p className="text-sm text-danger-400">{error}</p>}
@@ -86,7 +97,7 @@ export default function DesafiarForm({ hoy, canchas }: { hoy: string; canchas: {
           </Button>
         </form>
       ) : (
-        <ActionForm action={crearDesafio} className="flex flex-col gap-3">
+        <ActionForm action={esAdmin ? crearDesafio : proponerDesafio} className="flex flex-col gap-3">
           <div className="flex items-center gap-3 rounded-xl border border-border bg-white/5 px-3.5 py-2.5">
             <GrupoLogo src={rival.logoUrl} nombre={rival.nombre} size={36} />
             <div className="min-w-0 flex-1">
@@ -121,11 +132,12 @@ export default function DesafiarForm({ hoy, canchas }: { hoy: string; canchas: {
             <CanchaInput canchas={canchas} required />
           </Label>
           <p className="text-xs text-zinc-500">
-            Le llega a los admins de {rival.nombre}. Si aceptan, el partido aparece en Partidos de los
-            dos grupos y cada uno arma su convocatoria.
+            {esAdmin
+              ? `Le llega a los admins de ${rival.nombre}. Si aceptan, el partido aparece en Partidos de los dos grupos y cada uno arma su convocatoria.`
+              : `Le llega a los admins de tu grupo: si lo aprueban (pueden cambiar la fecha o el lugar), se lo mandan a ${rival.nombre}.`}
           </p>
           <SubmitButton pendingText="Enviando…" className="self-start">
-            Mandar desafío
+            {esAdmin ? "Mandar desafío" : "Proponer a los admins"}
           </SubmitButton>
         </ActionForm>
       )}

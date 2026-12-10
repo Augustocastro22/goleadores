@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getContexto } from "@/lib/grupo";
 import { getGrupoDeDesafio } from "@/lib/invitacion";
-import { crearDesafio } from "@/lib/actions/desafios";
+import { proponerDesafio } from "@/lib/actions/propuestas-desafio";
 import { hoyArgentina } from "@/lib/confirmacion";
 import Card from "@/components/ui/Card";
 import GrupoLogo from "@/components/ui/GrupoLogo";
@@ -37,8 +37,8 @@ export async function generateMetadata({
 /**
  * Link de desafío (/desafiar/<codigo>): lo comparte el admin de un grupo
  * para que otro grupo lo desafíe. Se ve sin sesión (muestra el grupo y
- * manda a entrar); con sesión, el admin elige desde cuál de sus grupos
- * desafía y manda el desafío desde acá.
+ * manda a entrar); con sesión, elige desde cuál de sus grupos desafía: si
+ * es admin lo manda, si no se lo propone a los admins.
  */
 export default async function DesafiarPage({ params }: { params: Promise<{ codigo: string }> }) {
   const { codigo } = await params;
@@ -61,12 +61,14 @@ export default async function DesafiarPage({ params }: { params: Promise<{ codig
     );
   }
 
-  // Desde qué grupos puede desafiar: donde es admin, menos el propio rival.
-  const misGruposAdmin = grupos.filter((g) => g.rol === "admin" && g.id !== rival.id);
-  const esMiPropioGrupo = grupos.some((g) => g.id === rival.id);
-  const preseleccionado = misGruposAdmin.find((g) => g.id === activo?.id) ?? misGruposAdmin[0];
+  // Desde qué grupos puede desafiar (todos menos el propio rival): donde es
+  // admin lo manda; donde no, se lo propone a los admins (proponerDesafio).
+  const misGrupos = grupos.filter((g) => g.id !== rival.id);
+  const todosAdmin = misGrupos.every((g) => g.rol === "admin");
+  const ningunoAdmin = misGrupos.every((g) => g.rol !== "admin");
+  const preseleccionado = misGrupos.find((g) => g.id === activo?.id) ?? misGrupos[0];
   const next = encodeURIComponent(`/desafiar/${codigo}`);
-  const canchas = await getCanchas(supabase, misGruposAdmin.map((g) => g.id));
+  const canchas = await getCanchas(supabase, misGrupos.map((g) => g.id));
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center">
@@ -85,7 +87,7 @@ export default async function DesafiarPage({ params }: { params: Promise<{ codig
         {!user ? (
           <div className="flex flex-col gap-3 text-center">
             <p className="text-sm text-zinc-400">
-              Para desafiarlos tenés que ser admin de un grupo en Goleadores. Entrá con tu cuenta y volvés
+              Para desafiarlos tenés que estar en un grupo de Goleadores. Entrá con tu cuenta y volvés
               acá solo.
             </p>
             <Link href={`/login?next=${next}`} className={buttonClass("primary", "md", "w-full")}>
@@ -95,21 +97,21 @@ export default async function DesafiarPage({ params }: { params: Promise<{ codig
               Crear mi cuenta
             </Link>
           </div>
-        ) : misGruposAdmin.length === 0 ? (
+        ) : misGrupos.length === 0 ? (
           <div className="flex flex-col gap-3 text-center">
             <p className="text-sm text-zinc-400">
-              {esMiPropioGrupo && grupos.every((g) => g.id === rival.id || g.rol !== "admin")
-                ? "Es el link de desafío de tu propio grupo: pasáselo al admin del grupo con el que quieran jugar."
-                : "Solo el admin de un grupo puede mandar un desafío. Pasale este link al admin de tu grupo."}
+              {grupos.length === 0
+                ? "Para desafiarlos tenés que estar en un grupo de Goleadores."
+                : "Es el link de desafío de tu propio grupo: pasáselo a alguien del grupo con el que quieran jugar."}
             </p>
             <Link href="/partidos" className={buttonClass("secondary", "md", "w-full")}>
               Ir a partidos
             </Link>
           </div>
         ) : (
-          <ActionForm action={crearDesafio} className="flex flex-col gap-3">
+          <ActionForm action={proponerDesafio} className="flex flex-col gap-3">
             <input type="hidden" name="codigo" value={codigo} />
-            <GrupoYCancha grupos={misGruposAdmin} preseleccionadoId={preseleccionado?.id} canchas={canchas}>
+            <GrupoYCancha grupos={misGrupos} preseleccionadoId={preseleccionado?.id} canchas={canchas}>
               <div className="flex gap-3">
                 <Label className="flex-1">
                   Fecha
@@ -122,12 +124,15 @@ export default async function DesafiarPage({ params }: { params: Promise<{ codig
               </div>
             </GrupoYCancha>
             <p className="text-xs text-zinc-500">
-              {misGruposAdmin.length === 1 ? `Lo mandan como ${misGruposAdmin[0].nombre}. ` : ""}
-              Le llega a los admins de {rival.nombre}. Si aceptan, el partido aparece en Partidos de los dos
-              grupos.
+              {misGrupos.length === 1 ? `Lo mandan como ${misGrupos[0].nombre}. ` : ""}
+              {todosAdmin
+                ? `Le llega a los admins de ${rival.nombre}. Si aceptan, el partido aparece en Partidos de los dos grupos.`
+                : ningunoAdmin
+                  ? `Como no sos admin, se lo proponés a los admins de tu grupo: si lo aprueban, se lo mandan a ${rival.nombre}.`
+                  : `Desde un grupo donde sos admin se manda directo; desde otro, se lo proponés a sus admins.`}
             </p>
             <SubmitButton pendingText="Enviando…" className="w-full">
-              Mandar desafío
+              {ningunoAdmin ? "Proponer a los admins" : "Mandar desafío"}
             </SubmitButton>
           </ActionForm>
         )}

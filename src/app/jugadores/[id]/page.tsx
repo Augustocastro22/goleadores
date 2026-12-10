@@ -12,6 +12,7 @@ import { leerFiltroPartidos, type FiltroPartidos } from "@/lib/tipos-partido";
 import { cargarCartas } from "@/lib/carta-db";
 import CartaJugador from "@/components/carta/CartaJugador";
 import ComoSeCalcula from "@/components/carta/ComoSeCalcula";
+import RadarAtributos from "@/components/carta/RadarAtributos";
 import { BotonCompartir } from "@/components/Compartir";
 
 interface PartidoJugadoRow {
@@ -335,6 +336,15 @@ ${anio}`}
           </div>
         )}
       </Card>
+
+      {carta?.media != null && (
+        <section>
+          <h2 className="mb-3 text-lg font-bold text-white">Atributos {anio}</h2>
+          <Card className="px-4 py-3">
+            <RadarAtributos carta={carta} />
+          </Card>
+        </section>
+      )}
 
       <Insignias jugadorId={id} insignias={insignias} />
 

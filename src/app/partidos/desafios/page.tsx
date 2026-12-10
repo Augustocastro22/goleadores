@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireGrupo } from "@/lib/grupo";
 import { getCanchas } from "@/lib/canchas";
 import { getSiteUrl } from "@/lib/site-url";
@@ -13,6 +14,7 @@ import { IconChevronRight } from "@/components/icons";
 import DesafiarForm from "./DesafiarForm";
 import CodigoDesafio from "./CodigoDesafio";
 import DesafioCard from "./DesafioCard";
+import PropuestasDesafio, { type PropuestaVista } from "./PropuestasDesafio";
 
 const SECCIONES: { id: SeccionDesafio; titulo: string }[] = [
   { id: "responder", titulo: "Para responder" },
@@ -21,17 +23,60 @@ const SECCIONES: { id: SeccionDesafio; titulo: string }[] = [
   { id: "historial", titulo: "Historial" },
 ];
 
+/**
+ * Las propuestas de desafío pendientes que puede ver: todas si es admin, las
+ * suyas si no (lo decide RLS). Con el nombre y escudo del rival, por su código.
+ */
+async function cargarPropuestas(supabase: SupabaseClient, grupoId: string): Promise<PropuestaVista[]> {
+  const { data } = await supabase
+    .from("propuestas_desafio")
+    .select("id, autor_id, codigo, fecha, hora, lugar, autor:profiles!propuestas_desafio_autor_id_fkey(apodo)")
+    .eq("grupo_id", grupoId)
+    .eq("estado", "pendiente")
+    .order("created_at");
+  const filas = (data ?? []) as unknown as {
+    id: string;
+    autor_id: string;
+    codigo: string;
+    fecha: string;
+    hora: string | null;
+    lugar: string;
+    autor: { apodo: string } | null;
+  }[];
+  const codigos = [...new Set(filas.map((f) => f.codigo))];
+  const rivales = new Map(
+    await Promise.all(
+      codigos.map(async (c) => {
+        const { data: r } = await supabase
+          .rpc("get_grupo_por_codigo_desafio", { p_codigo: c })
+          .maybeSingle<{ nombre: string; logo_url: string | null }>();
+        return [c, r ? { nombre: r.nombre, logoUrl: r.logo_url } : null] as const;
+      })
+    )
+  );
+  return filas.map((f) => ({
+    id: f.id,
+    autorId: f.autor_id,
+    autor: f.autor?.apodo ?? "Un jugador",
+    fecha: f.fecha,
+    hora: f.hora,
+    lugar: f.lugar,
+    rival: rivales.get(f.codigo) ?? null,
+  }));
+}
+
 export default async function DesafiosPage() {
-  const { supabase, grupo } = await requireGrupo();
+  const { supabase, user, grupo } = await requireGrupo();
   const esAdmin = grupo.rol === "admin";
   const hoy = hoyArgentina();
 
-  const [{ data }, { data: grupoRow }, canchas] = await Promise.all([
+  const [{ data }, { data: grupoRow }, canchas, propuestas] = await Promise.all([
     supabase.rpc("get_desafios", { p_grupo_id: grupo.id }),
     esAdmin
       ? supabase.from("grupos").select("codigo_desafio").eq("id", grupo.id).single()
       : Promise.resolve({ data: null }),
-    esAdmin ? getCanchas(supabase, grupo.id) : Promise.resolve([]),
+    getCanchas(supabase, grupo.id),
+    cargarPropuestas(supabase, grupo.id),
   ]);
   const desafios = (data ?? []) as DesafioVista[];
 
@@ -63,7 +108,16 @@ export default async function DesafiosPage() {
         </p>
       </div>
 
-      {esAdmin && <DesafiarForm hoy={hoy} canchas={canchas} />}
+      <DesafiarForm hoy={hoy} canchas={canchas} esAdmin={esAdmin} />
+
+      <PropuestasDesafio
+        propuestas={propuestas}
+        esAdmin={esAdmin}
+        yoId={user.id}
+        grupoId={grupo.id}
+        hoy={hoy}
+        canchas={canchas}
+      />
 
       {desafios.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-zinc-500">

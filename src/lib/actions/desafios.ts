@@ -71,7 +71,8 @@ function revalidar() {
 /** Nombre y escudo del grupo de un código, para confirmar a quién se desafía antes de mandarlo. */
 export async function buscarGrupoParaDesafiar(codigo: string) {
   const { supabase, grupo } = await getContexto();
-  if (grupo?.rol !== "admin") return { error: "Solo el admin puede desafiar a otro grupo." };
+  // Los jugadores también buscan: el admin desafía y el jugador propone (ver propuestas-desafio.ts).
+  if (!grupo) return { error: "Tenés que ser parte de un grupo para desafiar a otro." };
   const limpio = extraerCodigo(codigo);
   if (!limpio) return { error: "Pegá el código de desafío del otro grupo." };
 

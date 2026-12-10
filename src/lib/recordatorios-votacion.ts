@@ -25,7 +25,8 @@ export async function recordarVotaciones(ahora: Date = new Date()) {
 
   const { data: partidos } = await admin
     .from("partidos")
-    .select("id, grupo_id, rival, created_by, con_mvp, con_peor, votacion_cierra_en, votacion_recordatorios")
+    .select("id, grupo_id, rival, created_by, con_mvp, con_peor, votacion_cierra_en, votacion_recordatorios, grupos!inner(eliminado_en)")
+    .is("grupos.eliminado_en", null)
     .eq("jugado", true)
     .eq("con_votacion", true)
     .eq("votacion_cerrada_notificada", false)

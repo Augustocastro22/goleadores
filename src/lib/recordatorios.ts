@@ -44,7 +44,8 @@ export async function recordarConfirmaciones(ahora: Date = new Date()) {
 
   const { data: partidos } = await admin
     .from("partidos")
-    .select("id, grupo_id, fecha, hora, rival, lugar")
+    .select("id, grupo_id, fecha, hora, rival, lugar, grupos!inner(eliminado_en)")
+    .is("grupos.eliminado_en", null)
     .eq("jugado", false)
     .is("cancelado_en", null)
     .in("fecha", [hoy, manana]);

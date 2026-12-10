@@ -132,6 +132,84 @@ export async function cambiarGrupo(formData: FormData) {
   redirect(SECCIONES_POR_GRUPO.includes(volverA) ? volverA : "/partidos");
 }
 
+/** Cuántos días se puede restaurar un grupo eliminado (lo mismo que en 0048_eliminar_grupo.sql). */
+const DIAS_PARA_RESTAURAR = 30;
+
+/**
+ * Un admin elimina el grupo, confirmando con el nombre escrito. Queda
+ * escondido para todos y se puede restaurar durante 30 días desde /grupos;
+ * después lo borra el cron (borrarGruposVencidos).
+ */
+export async function eliminarGrupo(formData: FormData) {
+  const grupoId = String(formData.get("grupo_id") ?? "");
+  const confirmacion = String(formData.get("confirmacion") ?? "").trim();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "No autenticado." };
+
+  // Antes de eliminarlo: después ya no se ve ni el nombre ni los miembros.
+  const [{ data: grupo }, { data: miembros }] = await Promise.all([
+    supabase.from("grupos").select("nombre").eq("id", grupoId).maybeSingle(),
+    supabase.from("grupo_miembros").select("jugador_id").eq("grupo_id", grupoId),
+  ]);
+  if (!grupo) return { error: "Grupo inválido." };
+  if (confirmacion.toLocaleLowerCase("es") !== grupo.nombre.trim().toLocaleLowerCase("es")) {
+    return { error: `Escribí el nombre del grupo (${grupo.nombre}) para confirmar.` };
+  }
+
+  const { error } = await supabase.rpc("eliminar_grupo", { p_grupo_id: grupoId });
+  if (error) return { error: error.message };
+
+  const otros = (miembros ?? []).map((m) => m.jugador_id).filter((id) => id !== user.id);
+  if (otros.length) {
+    const { data: yo } = await supabase.from("profiles").select("apodo").eq("id", user.id).maybeSingle();
+    await enviarPush(otros, {
+      title: `Se eliminó ${grupo.nombre}`,
+      body: `${yo?.apodo || "Un admin"} eliminó el grupo. Si fue un error, un admin lo puede restaurar en los próximos ${DIAS_PARA_RESTAURAR} días.`,
+      url: "/grupos",
+    });
+  }
+
+  // Si era el que estaba mirando, que no quede la cookie apuntando a un grupo que no ve.
+  const jar = await cookies();
+  if (jar.get(GRUPO_COOKIE)?.value === grupoId) jar.delete(GRUPO_COOKIE);
+  revalidatePath("/", "layout");
+  redirect("/grupos");
+}
+
+/** Lo vuelve a dejar como estaba, con todos sus miembros, mientras no pasaron los 30 días. */
+export async function restaurarGrupo(formData: FormData) {
+  const grupoId = String(formData.get("grupo_id") ?? "");
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "No autenticado." };
+
+  const { error } = await supabase.rpc("restaurar_grupo", { p_grupo_id: grupoId });
+  if (error) return { error: error.message };
+
+  const [{ data: grupo }, { data: miembros }, { data: yo }] = await Promise.all([
+    supabase.from("grupos").select("nombre").eq("id", grupoId).maybeSingle(),
+    supabase.from("grupo_miembros").select("jugador_id").eq("grupo_id", grupoId),
+    supabase.from("profiles").select("apodo").eq("id", user.id).maybeSingle(),
+  ]);
+  const otros = (miembros ?? []).map((m) => m.jugador_id).filter((id) => id !== user.id);
+  if (otros.length && grupo) {
+    await enviarPush(otros, {
+      title: `Volvió ${grupo.nombre}`,
+      body: `${yo?.apodo || "Un admin"} restauró el grupo: está todo como antes.`,
+      url: urlConGrupo("/partidos", grupoId),
+    });
+  }
+
+  await activarGrupo(grupoId);
+  revalidatePath("/", "layout");
+  redirect("/partidos");
+}
+
 export async function salirDelGrupo(formData: FormData) {
   const grupoId = String(formData.get("grupo_id") ?? "");
   if (!grupoId) return { error: "Grupo inválido." };
@@ -151,14 +229,12 @@ export async function salirDelGrupo(formData: FormData) {
 
   const otros = (miembros ?? []).filter((m) => m.jugador_id !== user.id);
 
-  // Último miembro: un grupo sin nadie no le sirve a nadie, así que se borra
-  // entero (partidos, estadísticas, encuestas, escudo). La pantalla de grupos
-  // ya se lo avisa antes. Con la service role porque no hay política de
-  // borrado de grupos para usuarios: el permiso se chequea acá arriba.
+  // Último miembro: un grupo sin nadie no le sirve a nadie, así que se
+  // elimina, como desde Admin: 30 días para restaurarlo y después se borra
+  // entero (ver 0048_eliminar_grupo.sql). Sigue figurando como miembro para
+  // poder restaurarlo.
   if (otros.length === 0) {
-    const admin = createAdminClient();
-    await admin.storage.from("logos").remove([`${grupoId}/logo.png`]);
-    const { error } = await admin.from("grupos").delete().eq("id", grupoId);
+    const { error } = await supabase.rpc("eliminar_grupo", { p_grupo_id: grupoId });
     if (error) return { error: error.message };
     revalidatePath("/", "layout");
     return { success: true };

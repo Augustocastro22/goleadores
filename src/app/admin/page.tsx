@@ -19,6 +19,7 @@ import { getContexto, getMiembros, type MiGrupo } from "@/lib/grupo";
 import { getSiteUrl } from "@/lib/site-url";
 import type { Partido, Profile } from "@/lib/types";
 import Card from "@/components/ui/Card";
+import EliminarGrupo from "./EliminarGrupo";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
 import { Input, Label } from "@/components/ui/Input";
@@ -174,6 +175,10 @@ async function GrupoTab({ grupo, supabase }: { grupo: MiGrupo; supabase: Supabas
         <h2 className="font-bold text-white">Canchas</h2>
         <CanchasLista grupoId={grupo.id} />
       </section>
+
+      <div className="mt-6">
+        <EliminarGrupo grupoId={grupo.id} nombre={grupo.nombre} />
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { avisarDesafio } from "@/lib/desafios-avisos";
 import { recordarConfirmaciones } from "@/lib/recordatorios";
 import { recordarVotaciones } from "@/lib/recordatorios-votacion";
 import { avisarResumen } from "@/lib/resumen-aviso";
+import { borrarGruposVencidos } from "@/lib/grupos-eliminados";
 
 /**
  * Corre una vez por día (ver vercel.json). Cierra por vencimiento las
@@ -24,7 +25,8 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient();
   const { data: partidos, error } = await supabase
     .from("partidos")
-    .select("id")
+    .select("id, grupos!inner(eliminado_en)")
+    .is("grupos.eliminado_en", null)
     .eq("votacion_cerrada_notificada", false)
     .eq("jugado", true)
     .eq("con_votacion", true)
@@ -54,11 +56,15 @@ export async function GET(request: NextRequest) {
   // El día que sale el resumen de temporada (RESUMEN_SALIDA): la notificación, una sola vez.
   const avisadosResumen = await avisarResumen();
 
+  // Grupos eliminados hace más de 30 días: se borran de verdad.
+  const gruposBorrados = await borrarGruposVencidos();
+
   return NextResponse.json({
     cerrados: (partidos ?? []).length,
     desafios: (desafiosVencidos ?? []).length,
     recordados,
     recordadosVotacion,
     avisadosResumen,
+    gruposBorrados,
   });
 }
