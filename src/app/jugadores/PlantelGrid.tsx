@@ -47,7 +47,13 @@ export default function PlantelGrid({
           className="entrada presionable block"
           style={{ "--i": indice } as React.CSSProperties}
         >
-          <Card className="flex min-w-0 flex-col items-center gap-3 p-5 text-center transition hover:border-border-strong hover:bg-surface-2/80">
+          <Card className="relative flex min-w-0 flex-col items-center gap-3 p-5 text-center transition hover:border-border-strong hover:bg-surface-2/80">
+            {/* Solo se marca al admin ("Jugador" es todo el resto), en la esquina: así todas las tarjetas miden lo mismo. */}
+            {j.rol === "admin" && (
+              <Badge variant="gold" className="absolute top-2 right-2 !px-2 !py-0.5 !text-[10px]">
+                Admin
+              </Badge>
+            )}
             <Avatar src={j.foto_url} alt={j.apodo} size={72} />
             <div className="w-full min-w-0">
               <p className="truncate font-semibold text-white">
@@ -55,9 +61,6 @@ export default function PlantelGrid({
               </p>
               <p className="truncate text-sm text-zinc-500">{j.apodo}</p>
             </div>
-            <Badge variant={j.rol === "admin" ? "gold" : "neutral"}>
-              {j.rol === "admin" ? "Admin" : "Jugador"}
-            </Badge>
             <div
               className={`mt-1 grid w-full divide-x divide-border border-t border-border pt-3 ${
                 COLS[1 + Number(votaMvp) + Number(votaPeor)]

@@ -38,20 +38,10 @@ export default function JugadoresTabs({
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-2">
-        <h1 className="text-2xl font-extrabold tracking-tight text-white">
-          {tab === "formacion" ? "Armar formación" : "Jugadores"}
-        </h1>
-      </div>
-      <p className="mb-4 text-sm text-zinc-500">
-        {tab === "plantel"
-          ? "El plantel completo del grupo."
-          : tab === "cartas"
-            ? "La carta de cada uno. Tocá una para ver el perfil y cómo se calcula."
-            : "Elegí cuántos juegan y la formación, ubicá al plantel y compartí la imagen. Para un partido, entrá al partido y tocá La cancha."}
-      </p>
+      {/* El título y las solapas no cambian de lugar al pasar de una solapa a otra; la explicación va abajo. */}
+      <h1 className="mb-4 text-2xl font-extrabold tracking-tight text-white">Jugadores</h1>
 
-      <div className="mb-5 inline-flex rounded-xl border border-border bg-white/5 p-1">
+      <div className="mb-3 inline-flex rounded-xl border border-border bg-white/5 p-1">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -65,6 +55,13 @@ export default function JugadoresTabs({
           </button>
         ))}
       </div>
+      <p className="mb-5 text-sm text-zinc-500">
+        {tab === "plantel"
+          ? "El plantel completo del grupo."
+          : tab === "cartas"
+            ? "La carta de cada uno. Tocá una para ver el perfil y cómo se calcula."
+            : "Elegí cuántos juegan y la formación, ubicá al plantel y compartí la imagen. Para un partido, entrá al partido y tocá La cancha."}
+      </p>
 
       {tab === "plantel" ? (
         <PlantelGrid
