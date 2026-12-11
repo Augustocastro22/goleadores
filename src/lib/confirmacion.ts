@@ -16,6 +16,11 @@ function ahoraEnArgentina(ahora: Date) {
   return { fecha: `${partes.year}-${partes.month}-${partes.day}`, hora: `${partes.hour}:${partes.minute}` };
 }
 
+/** La hora de ahora en Argentina (0 a 23), aunque el servidor esté en UTC. */
+export function horaArgentina(ahora: Date = new Date()): number {
+  return Number(ahoraEnArgentina(ahora).hora.slice(0, 2));
+}
+
 /** Fecha de hoy en Argentina ("YYYY-MM-DD"), aunque el servidor esté en UTC. */
 export function hoyArgentina(ahora: Date = new Date()): string {
   return ahoraEnArgentina(ahora).fecha;

@@ -23,7 +23,11 @@ function abreTeclado(el: EventTarget | null) {
   );
 }
 
-export default function BottomNav() {
+/**
+ * `pendientes`: hay un partido para confirmar si jugás o para votar. Se marca
+ * con un puntito en Partidos, para que se note desde cualquier pantalla.
+ */
+export default function BottomNav({ pendientes = false }: { pendientes?: boolean }) {
   const pathname = usePathname();
   // En iPhone (app agregada a inicio), una barra fija abajo puede quedar
   // corrida hacia arriba después de abrir y cerrar el teclado. Se esconde
@@ -86,11 +90,19 @@ export default function BottomNav() {
               aria-current={active ? "page" : undefined}
               className="relative flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium"
             >
-              <Icon
-                className={`h-6 w-6 transition duration-300 ease-[var(--ease-pop)] ${
-                  active ? "-translate-y-0.5 scale-110 text-primary-400" : "text-zinc-500"
-                }`}
-              />
+              <span className="relative">
+                <Icon
+                  className={`h-6 w-6 transition duration-300 ease-[var(--ease-pop)] ${
+                    active ? "-translate-y-0.5 scale-110 text-primary-400" : "text-zinc-500"
+                  }`}
+                />
+                {pendientes && href === "/partidos" && (
+                  <span
+                    aria-label="Tenés algo pendiente"
+                    className="punto-pendiente absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full bg-gold-400 ring-2 ring-surface"
+                  />
+                )}
+              </span>
               <span className={`transition-colors ${active ? "text-primary-400" : "text-zinc-500"}`}>{label}</span>
             </Link>
           );

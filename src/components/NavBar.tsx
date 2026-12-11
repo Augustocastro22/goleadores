@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getContexto } from "@/lib/grupo";
 import { logout } from "@/lib/actions/auth";
 import { isRecoverySession } from "@/lib/recovery";
+import { tienePendientes } from "@/lib/pendientes";
 import Avatar from "./ui/Avatar";
 import NavLinks from "./NavLinks";
 import BottomNav from "./BottomNav";
@@ -20,11 +21,11 @@ export default async function NavBar() {
   } = await supabase.auth.getSession();
   if (isRecoverySession(session?.access_token)) return null;
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("apodo, foto_url")
-    .eq("id", user.id)
-    .single();
+  const [{ data: profile }, pendientes] = await Promise.all([
+    supabase.from("profiles").select("apodo, foto_url").eq("id", user.id).single(),
+    // El puntito en Partidos: algo para confirmar o votar en el grupo que está mirando.
+    grupo ? tienePendientes(supabase, grupo.id, user.id) : Promise.resolve(false),
+  ]);
 
   return (
     <>
@@ -39,7 +40,7 @@ export default async function NavBar() {
               grupos={grupos.map(({ id, nombre, logo_url }) => ({ id, nombre, logo_url }))}
               activoId={grupo?.id ?? null}
             />
-            {grupo && <NavLinks />}
+            {grupo && <NavLinks pendientes={pendientes} />}
           </div>
           <div className="flex items-center gap-2">
             {grupo?.rol === "admin" && (
@@ -72,7 +73,7 @@ export default async function NavBar() {
           </div>
         </nav>
       </header>
-      {grupo && <BottomNav />}
+      {grupo && <BottomNav pendientes={pendientes} />}
     </>
   );
 }

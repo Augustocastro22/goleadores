@@ -11,9 +11,20 @@ import NuevoPartidoForm from "./NuevoPartidoForm";
 import PreguntaModoJuego from "@/components/PreguntaModoJuego";
 import { sugerirModoJuego } from "@/lib/modo-juego";
 
-export default async function NuevoPartidoPage() {
+export default async function NuevoPartidoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ fecha?: string; hora?: string }>;
+}) {
   const { supabase, grupo } = await requireGrupo();
   if (grupo.rol !== "admin") redirect("/partidos");
+
+  // Desde la Agenda ("Armar partido a las 21 hs"): la fecha y la hora ya puestas, si sirven.
+  const hoy = hoyArgentina();
+  const pedido = await searchParams;
+  const fechaInicial =
+    pedido.fecha && /^\d{4}-\d{2}-\d{2}$/.test(pedido.fecha) && pedido.fecha >= hoy ? pedido.fecha : undefined;
+  const horaInicial = fechaInicial && pedido.hora && /^\d{2}:\d{2}$/.test(pedido.hora) ? pedido.hora : undefined;
 
   const [jugadores, config, pendientes, canchas, sugerido] = await Promise.all([
     getMiembros(supabase, grupo.id),
@@ -44,7 +55,9 @@ export default async function NuevoPartidoPage() {
       <Card className="p-6">
         <NuevoPartidoForm
           jugadores={jugadores}
-          hoy={hoyArgentina()}
+          hoy={hoy}
+          fechaInicial={fechaInicial}
+          horaInicial={horaInicial}
           pideConfirmacion={config.pedir_confirmacion}
           canchas={canchas}
           config={config}

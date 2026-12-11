@@ -314,6 +314,16 @@ input::-webkit-date-and-time-value {
   animation: salta 280ms var(--ease-pop);
 }
 
+/* El puntito de algo pendiente en la barra (confirmar o votar): aparece con un salto. */
+@keyframes punto-aparece {
+  from {
+    transform: scale(0);
+  }
+}
+.punto-pendiente {
+  animation: punto-aparece 360ms var(--ease-pop) both;
+}
+
 /* Esqueletos de carga: brillo que pasa. */
 @keyframes brillo {
   from {
@@ -358,6 +368,7 @@ input::-webkit-date-and-time-value {
   }
   .entrada,
   .salta,
+  .punto-pendiente,
   .esqueleto {
     animation: none;
   }

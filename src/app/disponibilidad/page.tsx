@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getMiembros, requireGrupo } from "@/lib/grupo";
-import { hoyArgentina } from "@/lib/confirmacion";
+import { horaArgentina, hoyArgentina } from "@/lib/confirmacion";
 import type { Bloqueo } from "@/lib/types";
 import EquipoDisponibilidad from "./EquipoDisponibilidad";
 
@@ -20,7 +20,7 @@ export default async function DisponibilidadEquipoPage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-white">Disponibilidad</h1>
+      <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-white">Agenda</h1>
       <p className="mb-5 text-sm text-zinc-400">
         Mirá cuándo puede jugar cada uno y elegí el mejor horario.{" "}
         <Link href="/perfil" className="font-semibold text-primary-400 hover:text-primary-300">
@@ -28,10 +28,12 @@ export default async function DisponibilidadEquipoPage() {
         </Link>
       </p>
       <EquipoDisponibilidad
-        jugadores={miembros.map((m) => ({ id: m.id, nombre: m.nombre, modo: m.disponibilidad_modo ?? null }))}
+        jugadores={miembros.map((m) => ({ id: m.id, apodo: m.apodo, modo: m.disponibilidad_modo ?? null }))}
         bloqueos={bloqueos}
         hoy={hoyArgentina()}
+        horaActual={horaArgentina()}
         yoId={user.id}
+        esAdmin={grupo.rol === "admin"}
       />
     </div>
   );

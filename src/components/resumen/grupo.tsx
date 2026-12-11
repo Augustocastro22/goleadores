@@ -13,6 +13,11 @@ function Cuerpo({ children, className = "" }: { children: React.ReactNode; class
   );
 }
 
+/** Cuánto dura una tarjeta con una lista de premios: 5 s más 1,5 s por premio, y nunca menos de 7 s. */
+function duracionLista(cantidad: number) {
+  return Math.max(7000, 5000 + cantidad * 1500);
+}
+
 function nombres(p: PremioResumen) {
   return p.personas.map((x) => x.apodo).join(" y ");
 }
@@ -54,8 +59,8 @@ function Caras({ premio, tam, anillo }: { premio: PremioResumen; tam: number; an
 }
 
 /** Iconos de "los que menos". */
-function IconoMenos({ clave }: { clave: PremioResumen["clave"] }) {
-  const estilo = { width: "12cqw", height: "12cqw" };
+function IconoMenos({ clave, tam = 12 }: { clave: PremioResumen["clave"]; tam?: number }) {
+  const estilo = { width: `${tam}cqw`, height: `${tam}cqw` };
   if (clave === "fantasma") {
     return (
       <svg viewBox="0 0 32 32" style={estilo} aria-hidden="true">
@@ -215,7 +220,8 @@ export function tarjetasGrupo(
       id: "g-mas",
       fondo: C.carbon,
       tinta: "clara",
-      duracion: 8000,
+      // Una lista para leer: más tiempo cuantos más premios (4 premios, 11 s).
+      duracion: duracionLista(r.losQueMas.length),
       contenido: (
         <div className="absolute inset-0 overflow-hidden text-white" style={{ backgroundImage: foco(C.oro, 0.14) }}>
           <svg
@@ -270,11 +276,14 @@ export function tarjetasGrupo(
 
   // 4. Los que menos (con cariño)
   if (r.losQueMenos.length > 0) {
+    // Con uno o dos, cada uno es una figurita grande en el medio (una fila sola dejaba la tarjeta vacía).
+    const pocos = r.losQueMenos.length <= 2;
+    const tamCara = r.losQueMenos.length === 1 ? 30 : 20;
     tarjetas.push({
       id: "g-menos",
       fondo: C.noche,
       tinta: "clara",
-      duracion: 8000,
+      duracion: duracionLista(r.losQueMenos.length),
       contenido: (
         <div className="absolute inset-0 overflow-hidden text-white">
           <Cuerpo>
@@ -282,8 +291,44 @@ export function tarjetasGrupo(
             <p className={`${s.entra} mt-[1cqh] uppercase`} style={d(100, { ...ANTON, fontSize: "15cqw", lineHeight: 0.9 })}>
               Y también…
             </p>
-            <div className="mt-[4cqh] flex flex-col gap-[3.5cqw]">
-              {r.losQueMenos.map((premio, i) => (
+            <div className={pocos ? "my-auto flex flex-col gap-[7cqw] px-[3cqw] py-[3cqh]" : "mt-[4cqh] flex flex-col gap-[3.5cqw]"}>
+              {r.losQueMenos.map((premio, i) =>
+                pocos ? (
+                  <div
+                    key={premio.clave}
+                    className={`${s.pop} relative flex flex-col items-center rounded-[4cqw] px-[5cqw] pt-[6cqw] pb-[5cqw] text-center text-[#16181d] shadow-[0_20px_40px_-16px_rgba(0,0,0,0.85)]`}
+                    style={d(350 + i * 300, {
+                      background: C.blanco,
+                      transform: `rotate(${i % 2 === 0 ? -2.5 : 2}deg)`,
+                      "--rot-desde": i % 2 === 0 ? "-14deg" : "12deg",
+                    } as React.CSSProperties)}
+                  >
+                    {/* El icono, como un sticker pegado en la esquina. */}
+                    <span className="absolute -top-[5cqw] -right-[3cqw]" style={{ transform: "rotate(12deg)" }}>
+                      <IconoMenos clave={premio.clave} tam={r.losQueMenos.length === 1 ? 17 : 13} />
+                    </span>
+                    <Caras premio={premio} tam={tamCara} anillo={C.blanco} />
+                    <p
+                      className="mt-[3.5cqw] font-mono font-semibold uppercase"
+                      style={{ fontSize: "3cqw", letterSpacing: "0.16em", color: C.rojoTinta }}
+                    >
+                      {TITULO_PREMIO[premio.clave]}
+                    </p>
+                    <p
+                      className="max-w-full truncate uppercase"
+                      style={{
+                        ...ANTON,
+                        fontSize: premio.personas.length > 1 ? "8.5cqw" : r.losQueMenos.length === 1 ? "13cqw" : "10cqw",
+                        lineHeight: 1.05,
+                      }}
+                    >
+                      {nombres(premio)}
+                    </p>
+                    <p className="font-semibold text-black/55" style={{ fontSize: "4cqw" }}>
+                      {premio.valor}
+                    </p>
+                  </div>
+                ) : (
                 <div
                   key={premio.clave}
                   className={`${s.pop} flex items-center gap-[3.5cqw] rounded-[3cqw] p-[3.2cqw] text-[#16181d] shadow-[0_16px_30px_-14px_rgba(0,0,0,0.8)]`}
@@ -307,9 +352,10 @@ export function tarjetasGrupo(
                   </div>
                   <Caras premio={premio} tam={12} anillo={C.blanco} />
                 </div>
-              ))}
+                )
+              )}
             </div>
-            <p className={`${s.entra} mt-auto`} style={d(1300, { ...SERIF, fontSize: "11cqw", lineHeight: 1, color: C.rojo })}>
+            <p className={`${s.entra} ${pocos ? "" : "mt-auto"}`} style={d(1300, { ...SERIF, fontSize: "11cqw", lineHeight: 1, color: C.rojo })}>
               Con cariño, eh.
             </p>
           </Cuerpo>

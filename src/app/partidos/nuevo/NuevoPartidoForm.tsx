@@ -35,7 +35,12 @@ export default function NuevoPartidoForm({
   canchas,
   config,
   bloqueos,
+  fechaInicial,
+  horaInicial,
 }: {
+  /** El horario elegido en la Agenda, ya puesto al programar ("AAAA-MM-DD" y "HH:MM"). */
+  fechaInicial?: string;
+  horaInicial?: string;
   /** Lo que los jugadores dijeron que no pueden, para avisar al convocar. */
   bloqueos: Bloqueo[];
   jugadores: Profile[];
@@ -67,8 +72,8 @@ export default function NuevoPartidoForm({
   const [equiposDespues, setEquiposDespues] = useState(true);
   const sinEquipos = interno && !jugado && equiposDespues;
   // Fecha y hora del partido, para avisar a quién convocás que dijo que no puede (solo al programar).
-  const [fecha, setFecha] = useState("");
-  const [hora, setHora] = useState("");
+  const [fecha, setFecha] = useState(fechaInicial ?? "");
+  const [hora, setHora] = useState(horaInicial ?? "");
   // Los ocupados de otro grupo se piden por fecha; se usan solo si son de la fecha que está puesta.
   const [ocupadosCargados, setOcupadosCargados] = useState<{ fecha: string; lista: Ocupado[] }>({
     fecha: "",
@@ -124,7 +129,8 @@ export default function NuevoPartidoForm({
             type="button"
             onClick={() => {
               setModo(valor);
-              setFecha(""); // el input de fecha se vacía al cambiar de modo
+              // El input de fecha se vacía al cambiar de modo (al programar vuelve la de la Agenda, si vino una).
+              setFecha(valor === "programar" ? (fechaInicial ?? "") : "");
             }}
             aria-pressed={modo === valor}
             className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
@@ -154,13 +160,14 @@ export default function NuevoPartidoForm({
             type="date"
             name="fecha"
             required
+            defaultValue={jugado ? undefined : fechaInicial}
             onChange={(e) => setFecha(e.target.value)}
             {...(jugado ? { max: hoy } : { min: hoy })}
           />
         </Label>
         <Label className="w-28 shrink-0">
           Hora
-          <HoraSelect onChange={setHora} />
+          <HoraSelect defaultValue={horaInicial} onChange={setHora} />
         </Label>
       </div>
       <Label>

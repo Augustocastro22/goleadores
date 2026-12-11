@@ -136,7 +136,8 @@ export async function imagenResumenPersonal({
 }) {
   const historia = formato === "historia";
   const foto = (await fotos([r.yo])).get(r.yo.id);
-  const grupos = r.grupos.map((g) => g.nombre).join(" · ");
+  // Como en la tarjeta de cierre: uno o dos grupos por nombre; más, cuántos.
+  const grupos = r.grupos.length > 2 ? `${r.grupos.length} grupos` : r.grupos.map((g) => g.nombre).join(" · ");
   const stats = numerosDelCierre(r);
 
   const contenido = historia ? (

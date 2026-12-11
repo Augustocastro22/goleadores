@@ -576,8 +576,12 @@ export function tarjetasPersonales(
             <div className="relative overflow-hidden bg-[#121212] text-white" style={{ borderRadius: "3.4cqw", padding: "3.5cqw" }}>
               <div className="flex items-center justify-between">
                 <span style={{ ...ANTON, fontSize: "8cqw", lineHeight: 1, color: C.oro }}>{r.anio}</span>
-                <span className="truncate font-mono font-semibold uppercase text-white/60" style={{ fontSize: "2.5cqw", letterSpacing: "0.14em", maxWidth: "40cqw" }}>
-                  {r.grupos.map((g) => g.nombre).join(" · ")}
+                {/* Uno o dos grupos, con el nombre (en dos renglones si no entra); más, cuántos. */}
+                <span
+                  className="line-clamp-2 text-right font-mono font-semibold uppercase text-white/60"
+                  style={{ fontSize: "2.5cqw", letterSpacing: "0.14em", lineHeight: 1.35, maxWidth: "44cqw" }}
+                >
+                  {r.grupos.length > 2 ? `${r.grupos.length} grupos` : r.grupos.map((g) => g.nombre).join(" · ")}
                 </span>
               </div>
               <Cara
