@@ -41,7 +41,10 @@ export default function ConvocadosEditor({
   mostrarResumen = true,
   cambioDeModo,
   modo = "convocatoria",
+  sinTitulo = false,
 }: {
+  /** Va adentro de una fila que ya dice "Convocatoria" (al cargar el resultado): sin el título. */
+  sinTitulo?: boolean;
   /**
    * "convocatoria": antes del resultado. "jugaron": con el resultado cargado,
    * para corregir quiénes jugaron (mientras la votación esté abierta).
@@ -303,14 +306,14 @@ export default function ConvocadosEditor({
   if (!editando) {
     return (
       <div>
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-white">Convocatoria</h2>
+        <div className={`mb-3 flex items-center gap-2 ${sinTitulo ? "justify-end" : "justify-between"}`}>
+          {!sinTitulo && <h2 className="text-lg font-bold text-white">Convocatoria</h2>}
           <button
             type="button"
             onClick={empezarEdicion}
             className="text-xs font-semibold text-primary-400 hover:text-primary-300"
           >
-            Editar
+            {sinTitulo ? "Editar convocatoria" : "Editar"}
           </button>
         </div>
         {mostrarResumen && respuestas && hayConvocados && (
@@ -403,7 +406,9 @@ export default function ConvocadosEditor({
 
   return (
     <div>
-      <h2 className="mb-3 text-lg font-bold text-white">{jugaron ? "Quiénes jugaron" : "Convocatoria"}</h2>
+      {!sinTitulo && (
+        <h2 className="mb-3 text-lg font-bold text-white">{jugaron ? "Quiénes jugaron" : "Convocatoria"}</h2>
+      )}
       <Card className="p-4">
         {cambioDeModo && (
           <div className="mb-3">

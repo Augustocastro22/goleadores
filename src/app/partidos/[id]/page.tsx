@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { getContexto, getMiembros, rolEn } from "@/lib/grupo";
-import { esPartidoInterno, getConfig, grupoVota as votaAlgo, nombresDelPartido } from "@/lib/config";
+import { equiposSinArmar, esPartidoInterno, getConfig, grupoVota as votaAlgo, nombresDelPartido } from "@/lib/config";
 import Link from "next/link";
 import { cancelarPartido, deletePartido, reprogramarPartido } from "@/lib/actions/partidos";
 import EditarPartidoForm from "@/components/EditarPartidoForm";
 import Volver from "@/components/Volver";
 import AccesoCancha from "@/components/cancha/AccesoCancha";
 import CuentaRegresiva from "@/components/partido/CuentaRegresiva";
+import MenuOpciones from "@/components/partido/MenuOpciones";
 import { urlConGrupo } from "@/lib/grupo-cookie";
 import { cerrarVotacion, votarDesempate } from "@/lib/actions/votos";
 import {
@@ -48,7 +49,7 @@ import ConvocadosEditor from "./ConvocadosEditor";
 import SobreResultado from "@/components/sobres/SobreResultado";
 import type { GanadorSobre, PortadaSobre } from "@/components/sobres/comun";
 import VotacionForm from "./VotoSelects";
-import { PendientesCard, RespuestaBadge, RespuestaCard, ResumenRespuestas } from "./Confirmacion";
+import { DefinirPendientes, RespuestaBadge, RespuestaCard, ResumenRespuestas } from "./Confirmacion";
 
 interface ParticipanteRow {
   jugador_id: string;
@@ -148,6 +149,23 @@ export default async function PartidoDetailPage({
   const resultadoHabilitado = puedeCargarResultado(partido.fecha, partido.hora);
   // Todavía sin el editor de goles: arriba va la tarjeta del partido.
   const programado = !(partido.jugado || (isAdmin && resultadoHabilitado));
+  // Ya pasó y el admin tiene que cargar el resultado: arriba la tarjeta del partido, después
+  // la carga en pasos (quiénes jugaron, resultado, goles) y la convocatoria cerrada, abajo.
+  const cargandoResultado = isAdmin && !partido.jugado && resultadoHabilitado;
+  // Entre ellos y convocados todos juntos: hay que armar los equipos antes del resultado.
+  const faltanEquipos = equiposSinArmar(
+    interno,
+    equipo2.filter((p) => p.respuesta !== "no_juega").length
+  );
+  const bloqueoResultado =
+    conConfirmacion && pendientes.length > 0
+      ? `Antes de guardar, definí si ${pendientes.length === 1 ? "jugó" : "jugaron"} ${pendientes
+          .map((p) => p.profiles.apodo)
+          .join(", ")
+          .replace(/, ([^,]*)$/, " y $1")}.`
+      : faltanEquipos && !partido.desafio_id
+        ? "Antes de guardar, armá los dos equipos en la convocatoria."
+        : null;
 
   let bloqueos: Bloqueo[] = [];
   let ocupados: Ocupado[] = [];
@@ -386,11 +404,55 @@ export default async function PartidoDetailPage({
     );
   }
 
+  const convocatoriaAdmin =
+    isAdmin && !partido.jugado ? (
+      <ConvocadosEditor
+        partidoId={id}
+        jugadores={[...todosLosJugadores, ...exMiembrosConvocados]}
+        exMiembroIds={exMiembrosConvocados.map((j) => j.id)}
+        equipo1IdsInit={equipo1.map((p) => p.jugador_id)}
+        equipo2IdsInit={equipo2.map((p) => p.jugador_id)}
+        partidoFecha={partido.fecha}
+        partidoHora={partido.hora}
+        bloqueos={bloqueos}
+        respuestas={
+          conConfirmacion ? Object.fromEntries(participantes.map((p) => [p.jugador_id, p.respuesta])) : undefined
+        }
+        // Ya se puede cargar el resultado: a los que no respondieron se los define en el primer paso.
+        pendientesSoloLectura={resultadoHabilitado}
+        niveles={niveles}
+        grupoId={partido.grupo_id}
+        // Contra otro equipo se elige solo quién juega (en un grupo que todavía no eligió cómo
+        // juega, como siempre: los dos equipos).
+        unSoloEquipo={!!partido.desafio_id || (config.modo_juego !== null && !interno)}
+        nombresEquipos={interno ? [nosotros, partido.rival] : undefined}
+        cambioDeModo={
+          !partido.desafio_id && config.modo_juego !== null
+            ? {
+                interno,
+                rival: partido.rival,
+                nombres: interno ? [nosotros, partido.rival] : [config.nombre_equipo_1, config.nombre_equipo_2],
+              }
+            : undefined
+        }
+        ocupados={ocupados}
+        rival={partido.rival}
+        // El resumen ya está arriba: en la tarjeta del partido, o en la fila que la despliega.
+        mostrarResumen={false}
+        // Al cargar el resultado va adentro de una fila que ya dice "Convocatoria".
+        sinTitulo={cargandoResultado}
+      />
+    ) : null;
+
   return (
     <div className="flex flex-col gap-8">
       <div className="-mb-4 flex items-center justify-between gap-2">
         <Volver href="/partidos">Partidos</Volver>
-        {compartir && <BotonCompartir {...compartir} etiqueta="Compartir" />}
+        <div className="flex items-center gap-2">
+          {compartir && <BotonCompartir {...compartir} etiqueta="Compartir" />}
+          {/* Un partido de desafío no se edita ni se borra: se cancela el desafío, desde su panel. */}
+          {opcionesAdmin && <MenuOpciones titulo="Opciones del partido">{opcionesAdmin}</MenuOpciones>}
+        </div>
       </div>
 
       {desafio && (
@@ -441,63 +503,24 @@ export default async function PartidoDetailPage({
           }
         />
       )}
+      {cargandoResultado && (
+        <PartidoProgramadoCard
+          rival={partido.rival}
+          nosotros={interno ? nosotros : undefined}
+          fecha={fecha}
+          lugar={partido.lugar}
+          respuestas={null}
+          faltaResultado
+        />
+      )}
 
       {/* Una vez que empezó el partido ya no se cambia: lo corrige el admin. */}
       {conConfirmacion && miRespuesta && !partidoYaPaso(partido.fecha, partido.hora) && (
         <RespuestaCard partidoId={id} respuesta={miRespuesta} />
       )}
 
-      {isAdmin && !partido.jugado && (
-        <ConvocadosEditor
-          partidoId={id}
-          jugadores={[...todosLosJugadores, ...exMiembrosConvocados]}
-          exMiembroIds={exMiembrosConvocados.map((j) => j.id)}
-          equipo1IdsInit={equipo1.map((p) => p.jugador_id)}
-          equipo2IdsInit={equipo2.map((p) => p.jugador_id)}
-          partidoFecha={partido.fecha}
-          partidoHora={partido.hora}
-          bloqueos={bloqueos}
-          respuestas={
-            conConfirmacion
-              ? Object.fromEntries(participantes.map((p) => [p.jugador_id, p.respuesta]))
-              : undefined
-          }
-          // Ya se puede cargar el resultado: a los que no respondieron se los define en la tarjeta de abajo.
-          pendientesSoloLectura={resultadoHabilitado}
-          niveles={niveles}
-          grupoId={partido.grupo_id}
-          // Contra otro equipo se elige solo quién juega (en un grupo que todavía no eligió cómo
-          // juega, como siempre: los dos equipos).
-          unSoloEquipo={!!partido.desafio_id || (config.modo_juego !== null && !interno)}
-          nombresEquipos={interno ? [nosotros, partido.rival] : undefined}
-          cambioDeModo={
-            !partido.desafio_id && config.modo_juego !== null
-              ? {
-                  interno,
-                  rival: partido.rival,
-                  nombres: interno ? [nosotros, partido.rival] : [config.nombre_equipo_1, config.nombre_equipo_2],
-                }
-              : undefined
-          }
-          ocupados={ocupados}
-          rival={partido.rival}
-          // El resumen ya está en la tarjeta del partido, justo arriba.
-          mostrarResumen={!programado}
-        />
-      )}
-
-      {/* Cuando ya se puede cargar el resultado, el admin define acá a los que no respondieron
-          (hasta entonces lo hace desde la lista de convocados). */}
-      {isAdmin && conConfirmacion && pendientes.length > 0 && resultadoHabilitado && (
-        <PendientesCard
-          partidoId={id}
-          pendientes={pendientes.map((p) => ({
-            jugadorId: p.jugador_id,
-            apodo: p.profiles.apodo,
-            fotoUrl: p.profiles.foto_url,
-          }))}
-        />
-      )}
+      {/* Antes del partido la convocatoria es lo principal; al cargar el resultado va cerrada, abajo. */}
+      {!cargandoResultado && convocatoriaAdmin}
 
       {isAdmin && estadoGoles && sugerencias.length > 0 && (
         <SugerenciasGoles
@@ -539,6 +562,33 @@ export default async function PartidoDetailPage({
               ? { pendiente: miSugerenciaPendiente }
               : undefined
           }
+          pasoJugaron={
+            cargandoResultado ? (
+              <QuienesJugaron
+                equipos={
+                  interno
+                    ? [
+                        { titulo: nosotros, jugadores: juegan(equipo1) },
+                        { titulo: partido.rival, jugadores: juegan(equipo2) },
+                      ]
+                    : [{ jugadores: [...juegan(equipo1), ...juegan(equipo2)] }]
+                }
+                faltanEquipos={faltanEquipos && !partido.desafio_id}
+              >
+                {conConfirmacion && pendientes.length > 0 && (
+                  <DefinirPendientes
+                    partidoId={id}
+                    pendientes={pendientes.map((p) => ({
+                      jugadorId: p.jugador_id,
+                      apodo: p.profiles.apodo,
+                      fotoUrl: p.profiles.foto_url,
+                    }))}
+                  />
+                )}
+              </QuienesJugaron>
+            ) : undefined
+          }
+          bloqueo={cargandoResultado ? bloqueoResultado : null}
         />
       ) : (
         !isAdmin && (
@@ -550,6 +600,27 @@ export default async function PartidoDetailPage({
             conConfirmacion={conConfirmacion}
           />
         )
+      )}
+
+      {/* Cargando el resultado, la convocatoria queda en una fila que se despliega (abierta si
+          hay algo para hacer ahí: armar los equipos o sacar a alguien que se fue del grupo). */}
+      {cargandoResultado && convocatoriaAdmin && (
+        <details className="group" open={(faltanEquipos && !partido.desafio_id) || exMiembrosConvocados.length > 0}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-border bg-surface/80 px-4 py-3 transition hover:border-border-strong [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-white">Convocatoria</span>
+              {conConfirmacion ? (
+                <ResumenRespuestas respuestas={participantes.map((p) => p.respuesta)} />
+              ) : (
+                <span className="text-xs text-zinc-500">
+                  {participantes.length} {participantes.length === 1 ? "convocado" : "convocados"}
+                </span>
+              )}
+            </span>
+            <IconChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition group-open:rotate-90" />
+          </summary>
+          <div className="mt-3">{convocatoriaAdmin}</div>
+        </details>
       )}
 
       {participantes.length > 0 && (
@@ -694,8 +765,64 @@ export default async function PartidoDetailPage({
         </section>
       )}
 
-      {/* Un partido de desafío no se edita ni se borra: se cancela el desafío, desde su panel (arriba). */}
-      {opcionesAdmin}
+    </div>
+  );
+}
+
+/**
+ * El primer paso de cargar el resultado: las caras de los que juegan (por
+ * equipo, si es entre ellos) y, adentro, lo que falta definir.
+ */
+function QuienesJugaron({
+  equipos,
+  faltanEquipos,
+  children,
+}: {
+  equipos: { titulo?: string; jugadores: ParticipanteRow[] }[];
+  faltanEquipos: boolean;
+  /** Los que no respondieron, para definir si jugaron. */
+  children?: React.ReactNode;
+}) {
+  const nadie = equipos.every((e) => e.jugadores.length === 0);
+  return (
+    <div className="flex flex-col gap-3">
+      {nadie ? (
+        <p className="text-sm text-zinc-500">Todavía no hay nadie que juegue: sumalos en la convocatoria, acá abajo.</p>
+      ) : (
+        equipos.map(
+          (e, i) =>
+            (e.jugadores.length > 0 || e.titulo) && (
+              <div key={e.titulo ?? i} className="flex flex-col gap-1.5">
+                {e.titulo && (
+                  <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">{e.titulo}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <div className="flex -space-x-2">
+                    {e.jugadores.map((p) => (
+                      // El borde del color del fondo separa una cara de la otra.
+                      <span key={p.jugador_id} className="rounded-full bg-surface p-0.5">
+                        <Avatar src={p.profiles.foto_url} alt={p.profiles.apodo} size={28} />
+                      </span>
+                    ))}
+                  </div>
+                  <span className="text-xs text-zinc-400">
+                    {e.jugadores.length === 0
+                      ? "Nadie todavía"
+                      : `${e.jugadores.length} ${e.jugadores.length === 1 ? "juega" : "juegan"}`}
+                  </span>
+                </div>
+              </div>
+            )
+        )
+      )}
+      {children}
+      {faltanEquipos ? (
+        <p className="text-sm text-gold-400">Los equipos todavía no están armados: armalos en la convocatoria, acá abajo.</p>
+      ) : (
+        !children && (
+          <p className="text-xs text-zinc-500">¿Faltó alguien, o jugó alguien más? Cambialo en la convocatoria, acá abajo.</p>
+        )
+      )}
     </div>
   );
 }
@@ -789,9 +916,12 @@ function PartidoProgramadoCard({
   respuestas,
   aviso,
   cancelado = false,
+  faltaResultado = false,
   cuenta,
 }: {
   cancelado?: boolean;
+  /** Ya pasó y el admin todavía no cargó el resultado. */
+  faltaResultado?: boolean;
   /** Para la cuenta regresiva y el modo "Match day" (el día del partido). */
   cuenta?: { fecha: string; hora: string | null; esHoy: boolean };
   rival: string;
@@ -833,6 +963,8 @@ function PartidoProgramadoCard({
             </span>
             Hoy · Match day
           </span>
+        ) : faltaResultado ? (
+          <Badge variant="gold">Falta el resultado</Badge>
         ) : (
           <Badge>Partido programado</Badge>
         )}

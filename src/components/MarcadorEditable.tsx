@@ -14,7 +14,10 @@ export default function MarcadorEditable({
   onChangeNosotros,
   onChangeRival,
   className = "",
+  conAyuda = true,
 }: {
+  /** La línea de ayuda de abajo: sobra cuando la pantalla ya explica el paso siguiente. */
+  conAyuda?: boolean;
   nosotros: string;
   rival: string;
   golesNosotros: number;
@@ -38,9 +41,11 @@ export default function MarcadorEditable({
           {rival}
         </p>
       </div>
-      <p className="text-center text-xs text-zinc-500">
-        Cargá el resultado y abajo repartí los goles entre los jugadores.
-      </p>
+      {conAyuda && (
+        <p className="text-center text-xs text-zinc-500">
+          Cargá el resultado y abajo repartí los goles entre los jugadores.
+        </p>
+      )}
     </div>
   );
 }

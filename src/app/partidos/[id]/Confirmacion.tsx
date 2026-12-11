@@ -241,10 +241,10 @@ export function RespuestaAdmin({
 }
 
 /**
- * Para el admin, antes de cargar el resultado: los que no respondieron, para
- * definir si jugaron o no.
+ * Para el admin, en el primer paso de cargar el resultado: los que no
+ * respondieron, para definir si jugaron o no.
  */
-export function PendientesCard({
+export function DefinirPendientes({
   partidoId,
   pendientes,
 }: {
@@ -265,18 +265,12 @@ export function PendientesCard({
   }
 
   return (
-    <Card className="flex flex-col gap-3 border-gold-500/30 p-4">
-      <div>
-        <p className="font-semibold text-white">
-          {pendientes.length === 1
-            ? "1 convocado no respondió"
-            : `${pendientes.length} convocados no respondieron`}
-        </p>
-        <p className="text-sm text-zinc-400">
-          Antes de cargar el resultado, definí si jugaron. Los que no jugaron
-          salen del partido.
-        </p>
-      </div>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-gold-400">
+        {pendientes.length === 1
+          ? "1 convocado no respondió: ¿jugó? Si no, sale del partido."
+          : `${pendientes.length} convocados no respondieron: ¿jugaron? Los que no, salen del partido.`}
+      </p>
       <div className="flex flex-col gap-2">
         {pendientes.map((j) => (
           <div
@@ -309,6 +303,6 @@ export function PendientesCard({
         ))}
       </div>
       <ErrorMsg text={error} />
-    </Card>
+    </div>
   );
 }

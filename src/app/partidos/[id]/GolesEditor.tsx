@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Card from "@/components/ui/Card";
 import Avatar from "@/components/ui/Avatar";
@@ -42,7 +42,16 @@ export default function GolesEditor({
   nosotros = "Nosotros",
   interno = false,
   sugerir,
+  pasoJugaron,
+  bloqueo,
 }: {
+  /**
+   * La primera vez que el admin carga el resultado va en tres pasos: quiénes
+   * jugaron (esto, armado en la página), el resultado y quién hizo los goles.
+   */
+  pasoJugaron?: ReactNode;
+  /** Algo que falta antes de poder guardar (definir a los que no respondieron, armar los equipos). */
+  bloqueo?: string | null;
   /**
    * Para un jugador que jugó (no admin), con el resultado cargado: puede
    * sugerir cómo deberían haber quedado los goles y el resultado. No cambia
@@ -206,6 +215,158 @@ export default function GolesEditor({
     }
   }
 
+  const filaEditable = (j: Jugador) => (
+    <JugadorRow
+      key={j.jugadorId}
+      jugador={j}
+      editable
+      value={goles[j.jugadorId] ?? 0}
+      onChange={(v) => setGoles((prev) => ({ ...prev, [j.jugadorId]: v }))}
+    />
+  );
+
+  /**
+   * Los jugadores de un equipo y la fila de "Otros". Leyendo: primero los que
+   * hicieron goles, y los que no, todos juntos en una línea al final.
+   */
+  const filasEquipo = (lista: Jugador[], otros: ReactNode) => {
+    if (editable) {
+      return (
+        <>
+          {lista.map(filaEditable)}
+          {otros}
+        </>
+      );
+    }
+    const conGoles = ordenar(lista).filter((j) => (goles[j.jugadorId] ?? 0) > 0);
+    const sinGoles = lista.filter((j) => (goles[j.jugadorId] ?? 0) === 0);
+    return (
+      <>
+        {conGoles.map((j) => (
+          <JugadorRow key={j.jugadorId} jugador={j} editable={false} value={goles[j.jugadorId] ?? 0} onChange={() => {}} />
+        ))}
+        {otros}
+        {sinGoles.length > 0 && (
+          <p className="px-4 py-3 text-sm text-zinc-500">
+            <span className="text-zinc-400">Sin goles:</span> {sinGoles.map((j) => j.apodo).join(", ")}
+          </p>
+        )}
+      </>
+    );
+  };
+
+  const avisoDesafio = (
+    <>
+      {esDesafio && marcadorDesafio.mios != null && !golesDeMas && otrosDesafio > 0 && isAdmin && (
+        <p className="mt-2 text-sm text-gold-400">
+          {otrosDesafio === 1 ? "Queda 1 gol" : `Quedan ${otrosDesafio} goles`} en Otros: si {otrosDesafio === 1 ? "lo hizo" : "los hizo"} alguien
+          del grupo, cargáselo{otrosDesafio === 1 ? "" : "s"}.
+        </p>
+      )}
+      {golesDeMas && (
+        <p className="mt-2 text-sm text-danger-400">
+          Suman {golesDeJugadores} goles, pero en el resultado del desafío hicieron {marcadorDesafio?.mios}.
+          Corregilos para que cierren con el resultado.
+        </p>
+      )}
+    </>
+  );
+
+  // La primera vez: en pasos, en una sola tarjeta (la fecha y el lugar ya están arriba, en la del partido).
+  if (pasoJugaron !== undefined && isAdmin && !jugado) {
+    const conLista1 = (esDesafio ? (marcadorDesafio.mios ?? 0) > 0 : resultado1 > 0) || golesDeJugadores > 0;
+    const conLista2 =
+      !esDesafio && (interno || equipo2.length > 0) && (resultado2 > 0 || golesDeJugadores2 > 0);
+    return (
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold text-white">Cargar resultado</h2>
+        <Card className="flex flex-col divide-y divide-border">
+          <Paso n={1} titulo="¿Quiénes jugaron?">
+            {pasoJugaron}
+          </Paso>
+          <Paso n={2} titulo="Resultado">
+            {!esDesafio ? (
+              <MarcadorEditable
+                nosotros={nosotros}
+                rival={rival}
+                golesNosotros={resultado1}
+                golesRival={resultado2}
+                onChangeNosotros={setResultado1}
+                onChangeRival={setResultado2}
+                conAyuda={false}
+              />
+            ) : marcadorDesafio.mios != null && marcadorDesafio.rival != null ? (
+              <Marcador golesNosotros={marcadorDesafio.mios} golesRival={marcadorDesafio.rival} rival={rival} />
+            ) : (
+              <p className="text-sm text-zinc-500">Todavía no hay resultado del desafío: cargalo arriba, en el desafío.</p>
+            )}
+          </Paso>
+          <Paso n={3} titulo="¿Quién hizo los goles?">
+            {conLista1 && (
+              <div>
+                {interno && <TituloEquipo>{nosotros}</TituloEquipo>}
+                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                  {equipo1.map(filaEditable)}
+                  {esDesafio ? <OtrosDesafioRow value={otrosDesafio} /> : <OtrosRow mostrarSiempre value={golesOtros} />}
+                </div>
+                {!esDesafio && <RepartoGoles repartidos={golesDeJugadores} total={resultado1} />}
+                {avisoDesafio}
+              </div>
+            )}
+            {conLista2 && (
+              <div>
+                <TituloEquipo>{interno ? rival : `Goles de ${rival}`}</TituloEquipo>
+                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                  {equipo2.length === 0 && (
+                    <p className="px-4 py-3 text-sm text-zinc-500">Ningún jugador del grupo jugó acá.</p>
+                  )}
+                  {equipo2.map(filaEditable)}
+                  <OtrosRow mostrarSiempre value={golesRival} />
+                </div>
+                {equipo2.length > 0 && <RepartoGoles repartidos={golesDeJugadores2} total={resultado2} />}
+              </div>
+            )}
+            {!conLista1 && !conLista2 && (
+              <p className="text-sm text-zinc-500">
+                {esperandoResultado
+                  ? "Con el resultado del desafío, acá repartís los goles entre los que jugaron."
+                  : "Cuando cargues el resultado, acá repartís los goles entre los que jugaron. Si terminó 0 a 0, guardalo así."}
+              </p>
+            )}
+          </Paso>
+          {votacion && !esperandoResultado && (
+            <div className="p-4">
+              <VotacionPartidoFields
+                config={votacion.config}
+                cantidadJugadores={equipo1.length + equipo2.length}
+                value={votar}
+                onChange={setVotar}
+                reglasHref={votacion.reglasHref}
+              />
+            </div>
+          )}
+          <div className="flex flex-col gap-2 p-4">
+            <Button
+              type="button"
+              onClick={handleGuardar}
+              disabled={saving || esperandoResultado || golesDeMas || noCierra || !!bloqueo}
+              className="w-full"
+            >
+              {saving ? "Guardando..." : "Guardar resultado"}
+            </Button>
+            {bloqueo && <p className="text-center text-sm text-gold-400">{bloqueo}</p>}
+            {marcadorDesafio?.aConfirmar && marcadorDesafio.mios != null && (
+              <p className="text-sm text-zinc-500">
+                El otro grupo todavía no confirmó el resultado. Si cambia, revisá los goles.
+              </p>
+            )}
+            {message && <Mensaje {...message} />}
+          </div>
+        </Card>
+      </section>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <Card className="p-6">
@@ -241,39 +402,17 @@ export default function GolesEditor({
           <IconGoal className="h-5 w-5 text-primary-400" /> Goles · {nosotros}
         </h2>
         <Card className="divide-y divide-border overflow-hidden py-1">
-          {ordenar(equipo1).map((j) => (
-            <JugadorRow
-              key={j.jugadorId}
-              jugador={j}
-              editable={editable}
-              value={goles[j.jugadorId] ?? 0}
-              onChange={(v) => setGoles((prev) => ({ ...prev, [j.jugadorId]: v }))}
-            />
-          ))}
-          {esDesafio ? (
-            <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <span className="text-sm text-zinc-500">
-                Otros <span className="text-zinc-600">(invitados, goles en contra: lo que falta para el resultado)</span>
-              </span>
-              <span className="text-lg font-bold tabular-nums text-white">{otrosDesafio}</span>
-            </div>
-          ) : (
-            <OtrosRow mostrarSiempre={editable} value={golesOtros} />
+          {filasEquipo(
+            equipo1,
+            esDesafio ? (
+              (editable || otrosDesafio > 0) && <OtrosDesafioRow value={otrosDesafio} />
+            ) : (
+              <OtrosRow mostrarSiempre={editable} value={golesOtros} />
+            )
           )}
         </Card>
         {!esDesafio && editable && <RepartoGoles repartidos={golesDeJugadores} total={resultado1} />}
-        {esDesafio && marcadorDesafio.mios != null && !golesDeMas && otrosDesafio > 0 && isAdmin && (
-          <p className="mt-2 text-sm text-gold-400">
-            {otrosDesafio === 1 ? "Queda 1 gol" : `Quedan ${otrosDesafio} goles`} en Otros: si {otrosDesafio === 1 ? "lo hizo" : "los hizo"} alguien
-            del grupo, cargáselo{otrosDesafio === 1 ? "" : "s"}.
-          </p>
-        )}
-        {golesDeMas && (
-          <p className="mt-2 text-sm text-danger-400">
-            Suman {golesDeJugadores} goles, pero en el resultado del desafío hicieron {marcadorDesafio?.mios}.
-            Corregilos para que cierren con el resultado.
-          </p>
-        )}
+        {avisoDesafio}
       </div>
 
       {/* Contra un equipo de afuera (nadie del grupo en el Equipo 2) sus goles ya están en el
@@ -287,16 +426,7 @@ export default function GolesEditor({
             {equipo2.length === 0 && interno && (
               <p className="px-4 py-3 text-sm text-zinc-500">Ningún jugador del grupo jugó acá.</p>
             )}
-            {ordenar(equipo2).map((j) => (
-              <JugadorRow
-                key={j.jugadorId}
-                jugador={j}
-                editable={editable}
-                value={goles[j.jugadorId] ?? 0}
-                onChange={(v) => setGoles((prev) => ({ ...prev, [j.jugadorId]: v }))}
-              />
-            ))}
-            <OtrosRow mostrarSiempre={editable} value={golesRival} />
+            {filasEquipo(equipo2, <OtrosRow mostrarSiempre={editable} value={golesRival} />)}
           </Card>
           {editable && equipo2.length > 0 && <RepartoGoles repartidos={golesDeJugadores2} total={resultado2} />}
         </div>
@@ -392,6 +522,37 @@ export default function GolesEditor({
           {message && <Mensaje {...message} />}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Un paso de la carga del resultado: el número, qué se hace, y abajo los controles. */
+function Paso({ n, titulo, children }: { n: number; titulo: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <p className="flex items-center gap-2.5 text-sm font-semibold text-white">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-500/15 text-xs font-bold text-primary-400">
+          {n}
+        </span>
+        {titulo}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function TituloEquipo({ children }: { children: ReactNode }) {
+  return <p className="mb-1.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{children}</p>;
+}
+
+/** En un desafío, lo que los jugadores no suman del resultado acordado. */
+function OtrosDesafioRow({ value }: { value: number }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <span className="text-sm text-zinc-500">
+        Otros <span className="text-zinc-600">(invitados, goles en contra: lo que falta para el resultado)</span>
+      </span>
+      <span className="text-lg font-bold tabular-nums text-white">{value}</span>
     </div>
   );
 }
