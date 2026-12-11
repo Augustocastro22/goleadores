@@ -6,6 +6,7 @@ import Avatar from "@/components/ui/Avatar";
 import ContadorAnimado from "@/components/ContadorAnimado";
 import Podio from "@/components/Podio";
 import { IconChevronRight, IconThumbsDown, IconTrophy } from "@/components/icons";
+import { promedioGoles } from "@/lib/promedio";
 
 export interface FilaTabla {
   jugadorId: string;
@@ -205,10 +206,24 @@ export default function TablaRanking({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <span className="font-mono text-lg font-bold tabular-nums text-white">
-                  <ContadorAnimado valor={f.valor} />
+                {/* El promedio, debajo y pegado a la derecha del total (con su etiqueta, si se ve). */}
+                <span className="flex flex-col items-end">
+                  <span className="flex items-baseline gap-1">
+                    <span className="font-mono text-lg font-bold tabular-nums text-white">
+                      <ContadorAnimado valor={f.valor} />
+                    </span>
+                    <span className="hidden text-xs text-zinc-600 sm:inline">{etiquetaValor}</span>
+                  </span>
+                  {tipo === "goles" && f.partidosJugados > 0 && (
+                    <span
+                      className="-mt-0.5 text-[10px] leading-none whitespace-nowrap tabular-nums"
+                      title="Goles por partido"
+                    >
+                      <span className="text-zinc-600">prom. </span>
+                      <span className="font-semibold text-zinc-400">{promedioGoles(f.valor, f.partidosJugados)}</span>
+                    </span>
+                  )}
                 </span>
-                <span className="hidden text-xs text-zinc-600 sm:inline">{etiquetaValor}</span>
                 <IconChevronRight className="h-4 w-4 text-zinc-600" />
               </div>
             </Link>

@@ -9,6 +9,7 @@ import Badge from "@/components/ui/Badge";
 import Insignias, { type Insignia } from "@/components/Insignias";
 import { IconChevronRight } from "@/components/icons";
 import { leerFiltroPartidos, type FiltroPartidos } from "@/lib/tipos-partido";
+import { promedioGoles } from "@/lib/promedio";
 import { cargarCartas } from "@/lib/carta-db";
 import CartaJugador from "@/components/carta/CartaJugador";
 import ComoSeCalcula from "@/components/carta/ComoSeCalcula";
@@ -137,6 +138,7 @@ export default async function JugadorDetallePage({
   );
   const goles = filtro === "todos" ? golesTotales : visibles.reduce((total, mp) => total + mp.goles, 0);
   const partidosJugados = filtro === "todos" ? partidosTotales : visibles.length;
+  const promedio = promedioGoles(goles, partidosJugados);
   const conteo: Record<Resultado, number> = { G: 0, E: 0, P: 0 };
   for (const mp of visibles) {
     const resultado = resultadosPorPartido.get(mp.partido_id);
@@ -312,7 +314,11 @@ export default async function JugadorDetallePage({
             COLS[2 + Number(votaMvp) + Number(votaPeor)]
           }`}
         >
-          <StatCol value={goles} label="Goles" />
+          <StatCol
+            value={goles}
+            label="Goles"
+            detalle={promedio && `${promedio} por partido`}
+          />
           <StatCol value={partidosJugados} label="Partidos" />
           {votaMvp && <StatCol value={vecesMvp} label="MVP" />}
           {votaPeor && <StatCol value={vecesPeor} label="Peor" />}
@@ -428,11 +434,12 @@ function FiltroTipo({ jugadorId, actual }: { jugadorId: string; actual: FiltroPa
   );
 }
 
-function StatCol({ value, label }: { value: number; label: string }) {
+function StatCol({ value, label, detalle }: { value: number; label: string; detalle?: string | null }) {
   return (
     <div className="flex flex-col items-center gap-0.5 px-1">
       <span className="text-lg font-bold tabular-nums text-white">{value}</span>
       <span className="text-[10px] text-zinc-500">{label}</span>
+      {detalle && <span className="text-[10px] font-medium tabular-nums text-primary-400/80">{detalle}</span>}
     </div>
   );
 }
