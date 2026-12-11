@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { proximoRecordatorioVotacion, puedeCerrarVotacionAMano, votacionCerrada, votacionVencida } from "./votacion";
+import {
+  proximoRecordatorioVotacion,
+  puedeCerrarVotacionAMano,
+  sobreEnEstadisticasHasta,
+  votacionCerrada,
+  votacionVencida,
+} from "./votacion";
+
+describe("sobreEnEstadisticasHasta", () => {
+  it("tres días después del cierre de la votación", () => {
+    expect(sobreEnEstadisticasHasta("2026-10-08T23:00:00Z", "2026-10-06").toISOString()).toBe("2026-10-11T23:00:00.000Z");
+  });
+
+  it("sin cierre guardado, desde el final del día del partido en Argentina", () => {
+    expect(sobreEnEstadisticasHasta(null, "2026-10-06").toISOString()).toBe("2026-10-10T02:59:59.000Z");
+  });
+});
 
 const ahora = new Date("2026-10-14T19:00:00Z");
 const enUnaHora = "2026-10-14T20:00:00Z";

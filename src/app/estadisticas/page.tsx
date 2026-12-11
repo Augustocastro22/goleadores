@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { requireGrupo } from "@/lib/grupo";
 import { getConfig, grupoVota } from "@/lib/config";
-import { votacionCerrada } from "@/lib/votacion";
+import { sobreEnEstadisticasHasta, votacionCerrada } from "@/lib/votacion";
+import { formatearDia, formatearDiaPartido } from "@/lib/confirmacion";
 import type { DesempatePartido, EstadoVotacion, RankingRow } from "@/lib/types";
-import TablaRanking from "@/components/TablaRanking";
+import TablaRanking, { SelectorVista, type TipoTabla } from "@/components/TablaRanking";
 import Card from "@/components/ui/Card";
 import { IconGoal, IconThumbsDown, IconTrophy } from "@/components/icons";
 import { ComponentType, SVGProps } from "react";
@@ -13,8 +14,8 @@ import { OPCION_COLOR, OPCION_DISENO, OPCION_NOMBRES } from "@/lib/compartir/opc
 import { jugoDeLosDosTipos, leerFiltroPartidos, type FiltroPartidos } from "@/lib/tipos-partido";
 import { historialDesafios, type DesafioVista, type HistorialRival } from "@/lib/desafios";
 import { RESULTADO_CLASS, RESULTADO_PLURAL } from "@/lib/resultado";
-import PilaSobres, { SoloSiAbierto, type SobrePila } from "@/components/PilaSobres";
-import type { GanadorSobre } from "@/components/SobreResultado";
+import PilaSobres, { SoloSiAbierto } from "@/components/sobres/PilaSobres";
+import type { DatosSobre, GanadorSobre } from "@/components/sobres/comun";
 
 export default async function EstadisticasPage({
   searchParams,
@@ -96,7 +97,12 @@ export default async function EstadisticasPage({
   }
 
   // Los sobres del último partido (los mismos que en el partido: abrir uno acá o allá cuenta para los dos).
+  // Acá se ofrecen solo unos días después de la votación; pasado eso, quedan en el partido.
   const ultimoPartido = recientes.find((p) => p.id === ultimoPartidoCerradoId);
+  const sobresHasta = ultimoPartido
+    ? sobreEnEstadisticasHasta(ultimoPartido.votacion_cierra_en, ultimoPartido.fecha)
+    : null;
+  const sobresVigentes = sobresHasta !== null && new Date() < sobresHasta;
   const aCarta = (f: RankingRow): GanadorSobre => ({
     id: f.jugador_id,
     apodo: f.apodo,
@@ -105,10 +111,10 @@ export default async function EstadisticasPage({
     fotoUrl: f.foto_url,
     votos: f.votos,
   });
-  const sobres: SobrePila[] = [];
-  if (ultimoPartido) {
+  const sobres: DatosSobre[] = [];
+  if (ultimoPartido && sobresVigentes) {
     // Con el desempate pendiente todavía no hay ganador a quien revelar.
-    const sobreDe = (tipo: "MVP" | "PEOR", ganadores: RankingRow[], desglose: RankingRow[]): SobrePila | null =>
+    const sobreDe = (tipo: "MVP" | "PEOR", ganadores: RankingRow[], desglose: RankingRow[]): DatosSobre | null =>
       ganadores.length === 0 || ultimoDesempates.some((d) => d.tipo === tipo && !d.resuelto)
         ? null
         : {
@@ -128,10 +134,22 @@ export default async function EstadisticasPage({
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-extrabold tracking-tight text-white">Estadísticas</h1>
-      {sobres.length > 0 && <PilaSobres sobres={sobres} />}
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Estadísticas</h1>
+          <SelectorVista />
+        </div>
+        {ultimoPartido && sobresHasta && sobres.length > 0 && (
+          <PilaSobres
+            sobres={sobres}
+            portada={{ grupo: grupo.nombre, logoUrl: grupo.logo_url, fecha: formatearDiaPartido(ultimoPartido.fecha) }}
+            hasta={formatearDia(sobresHasta)}
+          />
+        )}
+      </div>
       <RankingList
         titulo="Goleadores"
+        tipo="goles"
         icon={IconGoal}
         iconClassName="bg-primary-500/15 text-primary-400"
         rows={(goleadores.data ?? []) as RankingRow[]}
@@ -159,6 +177,7 @@ export default async function EstadisticasPage({
       {config.vota_mvp && (
         <RankingList
           titulo="Mejor Jugador (MVP)"
+          tipo="mvp"
           icon={IconTrophy}
           iconClassName="bg-gold-500/15 text-gold-400"
           rows={(mvp.data ?? []) as RankingRow[]}
@@ -173,6 +192,7 @@ export default async function EstadisticasPage({
       {config.vota_peor && (
         <RankingList
           titulo="Peor Jugador"
+          tipo="peor"
           icon={IconThumbsDown}
           iconClassName="bg-danger-500/15 text-danger-400"
           rows={(peor.data ?? []) as RankingRow[]}
@@ -227,6 +247,7 @@ function HistorialDesafios({ filas }: { filas: HistorialRival[] }) {
 
 function RankingList({
   titulo,
+  tipo,
   icon: Icon,
   iconClassName,
   rows,
@@ -246,6 +267,7 @@ function RankingList({
   /** La imagen para compartir esta tabla (ver src/components/Compartir.tsx). */
   compartir?: Imagen;
   titulo: string;
+  tipo: TipoTabla;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   iconClassName: string;
   rows: RankingRow[];
@@ -274,10 +296,7 @@ function RankingList({
         <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${iconClassName}`}>
           <Icon className="h-4 w-4" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-white">{titulo}</h2>
-          {podio && filas.length > 0 && <p className="text-xs text-zinc-500">Podio</p>}
-        </div>
+        <h2 className="min-w-0 flex-1 text-lg font-bold text-white">{titulo}</h2>
         {compartir && filas.length > 0 && <BotonCompartir {...compartir} />}
       </div>
       {debajoDelTitulo}
@@ -305,8 +324,9 @@ function RankingList({
         <Card className="px-5 py-8 text-center text-sm text-zinc-500">Todavía no hay datos.</Card>
       ) : (
         <Card className="overflow-hidden">
-          {/* En podio o en lista (se elige arriba); tocar a cualquiera abre su perfil. */}
+          {/* En podio o en lista (se elige arriba de la pantalla); tocar a cualquiera abre su perfil. */}
           <TablaRanking
+            tipo={tipo}
             unidad={valueLabel.toLowerCase()}
             etiquetaValor={valueLabel}
             filas={filas.map(({ row, puesto }) => ({

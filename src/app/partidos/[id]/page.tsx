@@ -18,7 +18,13 @@ import {
 } from "@/lib/votacion";
 import { cerrarDesempatesVencidos, cerrarVotacionSiCorresponde } from "@/lib/votaciones";
 import { getNiveles } from "@/lib/nivel-db";
-import { formatearMomento, partidoYaPaso, puedeCargarResultado, resultadoHabilitadoDesde } from "@/lib/confirmacion";
+import {
+  formatearDiaPartido,
+  formatearMomento,
+  partidoYaPaso,
+  puedeCargarResultado,
+  resultadoHabilitadoDesde,
+} from "@/lib/confirmacion";
 import type { Bloqueo, DesempatePartido, EstadoVotacion, Profile, RankingRow, Respuesta } from "@/lib/types";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
@@ -39,7 +45,8 @@ import type { EstadoGoles } from "@/lib/sugerencias-goles";
 import DesafioPanel, { type PropuestaResultado } from "./DesafioPanel";
 import type { Ocupado } from "./ConvocadosEditor";
 import ConvocadosEditor from "./ConvocadosEditor";
-import SobreResultado, { type GanadorSobre } from "@/components/SobreResultado";
+import SobreResultado from "@/components/sobres/SobreResultado";
+import type { GanadorSobre, PortadaSobre } from "@/components/sobres/comun";
 import VotacionForm from "./VotoSelects";
 import { PendientesCard, RespuestaBadge, RespuestaCard, ResumenRespuestas } from "./Confirmacion";
 
@@ -295,6 +302,14 @@ export default async function PartidoDetailPage({
   });
   const fecha =
     diaLargo.charAt(0).toUpperCase() + diaLargo.slice(1) + (partido.hora ? ` · ${partido.hora.slice(0, 5)}hs` : "");
+
+  // Lo que va impreso en los sobres de la votación: el grupo del partido y su día.
+  const grupoDelPartido = ctx.grupos.find((g) => g.id === partido.grupo_id);
+  const portadaSobre: PortadaSobre = {
+    grupo: grupoDelPartido?.nombre ?? "",
+    logoUrl: grupoDelPartido?.logo_url ?? null,
+    fecha: formatearDiaPartido(partido.fecha),
+  };
 
   const toJugador = (p: ParticipanteRow) => ({
     jugadorId: p.jugador_id,
@@ -603,6 +618,7 @@ export default async function PartidoDetailPage({
               {conMvp && (
                 <ResultadoVotacion
                   partidoId={id}
+                  portada={portadaSobre}
                   label="Mejor Jugador"
                   filas={desgloseMvp}
                   desempate={desempates.find((d) => d.tipo === "MVP") ?? null}
@@ -612,6 +628,7 @@ export default async function PartidoDetailPage({
               {conPeor && (
                 <ResultadoVotacion
                   partidoId={id}
+                  portada={portadaSobre}
                   label="Peor Jugador"
                   peor
                   filas={desglosePeor}
@@ -911,6 +928,7 @@ function ConvocadosList({
  */
 function ResultadoVotacion({
   partidoId,
+  portada,
   label,
   peor = false,
   filas,
@@ -918,6 +936,8 @@ function ResultadoVotacion({
   plazos,
 }: {
   partidoId: string;
+  /** El grupo y el día del partido, impresos en el sobre. */
+  portada: PortadaSobre;
   label: string;
   /** El ganador se marca en rojo en vez de verde. */
   peor?: boolean;
@@ -1031,6 +1051,7 @@ function ResultadoVotacion({
   return (
     <SobreResultado
       id={`${partidoId}-${peor ? "peor" : "mvp"}`}
+      portada={portada}
       titulo={label}
       peor={peor}
       ganadores={filas.filter((f) => ganadores.includes(f.jugador_id)).map(aCarta)}

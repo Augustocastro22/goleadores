@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatearMomento, instanteArgentina, partidoYaPaso, puedeCargarResultado, resultadoHabilitadoDesde } from "./confirmacion";
+import {
+  formatearDia,
+  formatearDiaPartido,
+  formatearMomento,
+  instanteArgentina,
+  partidoYaPaso,
+  puedeCargarResultado,
+  resultadoHabilitadoDesde,
+} from "./confirmacion";
 
 // 5 de octubre de 2026, 18:30 en Argentina (UTC-3).
 const ahora = new Date("2026-10-05T21:30:00Z");
@@ -57,6 +65,23 @@ describe("puedeCargarResultado", () => {
 describe("formatearMomento", () => {
   it("muestra día, fecha y hora de Argentina", () => {
     expect(formatearMomento(new Date("2026-10-14T19:00:00Z"))).toBe("mié 14/10 a las 16:00");
+  });
+});
+
+describe("formatearDia", () => {
+  it("el día en Argentina, corto o largo", () => {
+    expect(formatearDia(new Date("2026-10-14T19:00:00Z"))).toBe("mié 14/10");
+    expect(formatearDia(new Date("2026-10-14T19:00:00Z"), true)).toBe("miércoles 14/10");
+  });
+
+  it("de madrugada en UTC todavía es el día anterior en Argentina", () => {
+    expect(formatearDia(new Date("2026-10-15T02:00:00Z"))).toBe("mié 14/10");
+  });
+});
+
+describe("formatearDiaPartido", () => {
+  it("el día de la semana de la fecha del partido", () => {
+    expect(formatearDiaPartido("2026-10-06")).toBe("martes 6/10");
   });
 });
 

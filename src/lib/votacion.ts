@@ -13,6 +13,24 @@ export const VOTACION_CIERRE_MANUAL_HORAS = 24;
 
 const MS_HORA = 60 * 60 * 1000;
 
+/**
+ * Días que el sobre del último partido se ofrece en Estadísticas después de
+ * que cierra la votación (en la pantalla del partido queda siempre).
+ */
+export const SOBRE_DIAS_EN_ESTADISTICAS = 3;
+
+/**
+ * Hasta cuándo se ofrece en Estadísticas el sobre de un partido:
+ * SOBRE_DIAS_EN_ESTADISTICAS después del cierre de la votación. Si se cerró
+ * antes porque votaron todos, cuenta igual desde el cierre previsto. Sin
+ * cierre guardado (partidos de antes del límite), desde el final del día del
+ * partido.
+ */
+export function sobreEnEstadisticasHasta(cierraEn: string | null, fecha: string): Date {
+  const base = cierraEn ? new Date(cierraEn) : new Date(`${fecha}T23:59:59-03:00`);
+  return new Date(base.getTime() + SOBRE_DIAS_EN_ESTADISTICAS * 24 * MS_HORA);
+}
+
 /** Si ya pasó el límite de la votación (sin límite todavía no vence). */
 export function votacionVencida(cierraEn: string | null, ahora: Date = new Date()): boolean {
   return cierraEn !== null && ahora >= new Date(cierraEn);

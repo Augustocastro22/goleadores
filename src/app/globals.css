@@ -62,25 +62,7 @@ input::-webkit-date-and-time-value {
   text-align: left;
 }
 
-/* Sobre de resultados (SobreResultado): vibra al tocarlo, tira luz al abrirse y las cartas salen girando. */
-@keyframes sobre-vibra {
-  0%,
-  100% {
-    transform: translateX(0) rotate(0);
-  }
-  20% {
-    transform: translateX(-5px) rotate(-2.5deg);
-  }
-  40% {
-    transform: translateX(5px) rotate(2.5deg);
-  }
-  60% {
-    transform: translateX(-4px) rotate(-2deg);
-  }
-  80% {
-    transform: translateX(4px) rotate(2deg);
-  }
-}
+/* Sobres de la votación (components/sobres): flota cerrado, tira luz al romperse y las cartas salen girando. */
 @keyframes sobre-luz {
   from {
     opacity: 0.95;
@@ -124,9 +106,6 @@ input::-webkit-date-and-time-value {
 .carta-pop {
   animation: carta-pop 0.5s ease-out;
 }
-.sobre-vibra {
-  animation: sobre-vibra 0.6s ease-in-out;
-}
 .sobre-luz {
   animation: sobre-luz 0.9s ease-out 0.55s both;
 }
@@ -136,10 +115,49 @@ input::-webkit-date-and-time-value {
 .carta-sale {
   animation: carta-sale 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+/* El sobre de figuritas (sobres/comun.tsx): bordes dentados arriba (la tira que se arranca) y abajo. */
+.sobre-dentado-arriba {
+  -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 100% repeat-x;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 100% repeat-x;
+}
+.sobre-dentado-abajo {
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 100% repeat-x;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 100% repeat-x;
+}
+/* Un reflejo que cruza el sobre cada tanto, como el papel metalizado. */
+@keyframes sobre-brillo {
+  0%,
+  55% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+.sobre-brillo {
+  background-image: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: sobre-brillo 3.6s ease-in-out infinite;
+}
+/* La flechita que indica hacia dónde deslizar. */
+@keyframes sobre-indica {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
+.sobre-indica {
+  animation: sobre-indica 1.2s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .sobre-vibra,
   .sobre-luz,
   .sobre-flota,
+  .sobre-brillo,
+  .sobre-indica,
   .carta-pop,
   .carta-sale {
     animation: none;
@@ -435,25 +453,21 @@ input::-webkit-date-and-time-value {
   animation: barra-crece 800ms var(--ease-entrada) both;
   animation-delay: calc(min(var(--i, 0), 12) * 40ms + 250ms);
 }
+/* Íconos de MVP y peor en las tablas: aparecen de a uno, como si se fueran sumando. */
+@keyframes icono-aparece {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+.icono-aparece {
+  animation: icono-aparece 320ms var(--ease-pop) both;
+  animation-delay: calc(min(var(--i, 0), 14) * 45ms + 250ms);
+}
 @media (prefers-reduced-motion: reduce) {
   .podio-escalon,
-  .barra-crece {
-    animation: none;
-  }
-}
-
-/* Sacar los sobres ya abiertos: se achican y se van. */
-@keyframes pila-sale {
-  to {
-    opacity: 0;
-    transform: scale(0.94) translateY(-8px);
-  }
-}
-.pila-sale {
-  animation: pila-sale 300ms var(--ease-salida) forwards;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pila-sale {
+  .barra-crece,
+  .icono-aparece {
     animation: none;
   }
 }

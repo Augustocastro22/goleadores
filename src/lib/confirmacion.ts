@@ -70,6 +70,27 @@ export function formatearMomento(momento: Date): string {
   return `${dia} ${partes.day}/${partes.month} a las ${partes.hour}:${partes.minute}`;
 }
 
+/** "jue 16/10" (corto) o "jueves 16/10" (largo): el día de un momento, en Argentina. */
+export function formatearDia(momento: Date, largo = false): string {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("es-AR", {
+      timeZone: "America/Argentina/Buenos_Aires",
+      weekday: largo ? "long" : "short",
+      day: "numeric",
+      month: "numeric",
+    })
+      .formatToParts(momento)
+      .map((p) => [p.type, p.value])
+  );
+  return `${partes.weekday.replace(".", "")} ${partes.day}/${partes.month}`;
+}
+
+/** "martes 6/10": el día de un partido (su fecha, "2026-10-06"). */
+export function formatearDiaPartido(fecha: string): string {
+  // Al mediodía de Argentina, para que ninguna zona horaria lo corra de día.
+  return formatearDia(new Date(`${fecha}T12:00:00-03:00`), true);
+}
+
 /**
  * Un "2026-10-15T20:00" de un `<input type="datetime-local">` como hora de
  * Argentina. new Date() lo tomaría en la zona del servidor, que en Vercel es
