@@ -14,6 +14,9 @@ export type PushEstado =
 
 export type Plataforma = "ios" | "android" | "escritorio";
 
+/** En iPhone, desde qué navegador entró: los botones para agregarla al inicio cambian de lugar. */
+export type NavegadorIOS = "safari" | "chrome" | "otro";
+
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -31,6 +34,13 @@ function plataformaActual(): Plataforma {
   if (esIOS()) return "ios";
   if (/android/i.test(navigator.userAgent)) return "android";
   return "escritorio";
+}
+
+function navegadorIOS(): NavegadorIOS {
+  const ua = navigator.userAgent;
+  if (/crios/i.test(ua)) return "chrome";
+  if (/fxios|edgios|opios|opt\//i.test(ua)) return "otro";
+  return "safari";
 }
 
 /** Abierta desde el ícono de la pantalla de inicio (no en una pestaña del navegador). */
@@ -53,12 +63,16 @@ function esNavegadorDeApp() {
 export function usePushSubscription() {
   const [estado, setEstado] = useState<PushEstado>("cargando");
   const [plataforma, setPlataforma] = useState<Plataforma>("escritorio");
+  const [navegador, setNavegador] = useState<NavegadorIOS>("safari");
+  const [instalada, setInstalada] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function check() {
       setPlataforma(plataformaActual());
+      setInstalada(esAppInstalada());
+      if (esIOS()) setNavegador(navegadorIOS());
       // Antes que ver si hay soporte: en estos casos el navegador dice que no
       // soporta notificaciones, pero hay un paso para habilitarlas.
       if (esNavegadorDeApp()) {
@@ -157,5 +171,12 @@ export function usePushSubscription() {
     }
   }
 
-  return { estado, plataforma, working, error, activar, desactivar };
+  return { estado, plataforma, navegador, instalada, working, error, activar, desactivar };
+}
+
+export type PushSubscripcion = ReturnType<typeof usePushSubscription>;
+
+/** Los casos en que se puede hacer algo para recibirlas (incluido desbloquearlas): ahí vale la pena pedirlas. */
+export function sePuedenPedir(estado: PushEstado): boolean {
+  return estado === "inactivo" || estado === "requiere-instalar" || estado === "navegador-app" || estado === "denegado";
 }

@@ -4,7 +4,7 @@ import type { Miembro, RankingRow } from "@/lib/types";
 import Card from "@/components/ui/Card";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
-import { IconGoal, IconThumbsDown, IconTrophy } from "@/components/icons";
+import { IconBell, IconBellOff, IconGoal, IconThumbsDown, IconTrophy } from "@/components/icons";
 
 /** Clases completas (Tailwind no ve clases armadas con template strings). */
 const COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
@@ -16,6 +16,7 @@ export default function PlantelGrid({
   peorRows,
   votaMvp,
   votaPeor,
+  conAvisos = null,
 }: {
   jugadores: Miembro[];
   goleadores: RankingRow[];
@@ -23,6 +24,8 @@ export default function PlantelGrid({
   peorRows: RankingRow[];
   votaMvp: boolean;
   votaPeor: boolean;
+  /** Solo para el admin: quiénes reciben avisos (se marca con una campanita en la esquina). */
+  conAvisos?: Set<string> | null;
 }) {
   const goles = new Map(goleadores.map((r) => [r.jugador_id, r.goles ?? 0]));
   const partidosJugados = new Map(goleadores.map((r) => [r.jugador_id, r.partidos_jugados ?? 0]));
@@ -54,6 +57,12 @@ export default function PlantelGrid({
                 Admin
               </Badge>
             )}
+            {conAvisos &&
+              (conAvisos.has(j.id) ? (
+                <IconBell role="img" aria-label="Recibe avisos" className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-primary-400" />
+              ) : (
+                <IconBellOff role="img" aria-label="No recibe avisos" className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-zinc-600" />
+              ))}
             <Avatar src={j.foto_url} alt={j.apodo} size={72} />
             <div className="w-full min-w-0">
               <p className="truncate font-semibold text-white">

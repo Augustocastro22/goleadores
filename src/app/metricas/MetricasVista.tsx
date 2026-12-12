@@ -1,5 +1,6 @@
 import Card from "@/components/ui/Card";
 import type { Metricas } from "@/lib/metricas";
+import { ETIQUETA_PLATAFORMA, type PlataformaAviso } from "@/lib/push/avisos-metricas";
 
 const formatoCorto = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "numeric", timeZone: "UTC" });
 const formatoDiaSemana = new Intl.DateTimeFormat("es-AR", { weekday: "narrow", timeZone: "UTC" });
@@ -117,6 +118,34 @@ export default function MetricasVista({ m }: { m: Metricas }) {
               {formatoDiaSemana.format(new Date(d.dia + "T00:00:00Z"))}
             </span>
           ))}
+        </div>
+      </Card>
+
+      <Titulo detalle="de los que entraron en 14 días">Reciben avisos</Titulo>
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm text-zinc-300">
+            <span className="text-2xl font-extrabold text-white tabular-nums">{m.avisos.conAvisos}</span> de{" "}
+            {m.avisos.activos}
+          </p>
+          <span className="text-lg font-bold text-primary-400 tabular-nums">
+            {m.avisos.activos > 0 ? Math.round((m.avisos.conAvisos / m.avisos.activos) * 100) : 0}%
+          </span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full bg-primary-500"
+            style={{ width: `${m.avisos.activos > 0 ? (m.avisos.conAvisos / m.avisos.activos) * 100 : 0}%` }}
+          />
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+          {(Object.keys(ETIQUETA_PLATAFORMA) as PlataformaAviso[])
+            .filter((p) => p !== "otro" || m.avisos.porPlataforma.otro > 0)
+            .map((p) => (
+              <span key={p}>
+                {ETIQUETA_PLATAFORMA[p]}: <span className="font-semibold text-zinc-200 tabular-nums">{m.avisos.porPlataforma[p]}</span>
+              </span>
+            ))}
         </div>
       </Card>
 

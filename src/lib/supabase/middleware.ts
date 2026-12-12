@@ -18,6 +18,9 @@ const NO_AUTH_REQUIRED_PATHS = [
   "/desafiar/",
   "/privacidad",
   "/contacto",
+  // Cómo activar los avisos: el admin manda el link por WhatsApp. Los pasos se
+  // ven sin sesión (en iPhone conviene agregarla al inicio antes de entrar).
+  "/avisos",
   // La imagen de la vista previa de los links: la pide WhatsApp, sin sesión.
   "/opengraph-image",
 ];

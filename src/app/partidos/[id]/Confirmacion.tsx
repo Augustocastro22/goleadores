@@ -9,6 +9,31 @@ import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
 import { IconChevronRight } from "@/components/icons";
 import { fijarRespuesta, responderConvocatoria } from "@/lib/actions/partidos";
+import HojaAvisos from "@/components/avisos/HojaAvisos";
+import {
+  sePuedenPedir,
+  usePushSubscription,
+} from "@/lib/push/use-push-subscription";
+import { avisosSilenciados, silenciarAvisos } from "@/lib/push/no-mostrar";
+
+/**
+ * Cuándo se pidieron los avisos al confirmar por última vez: con "Ahora no" se
+ * vuelve a preguntar recién a la semana; con "No mostrar más", nunca.
+ */
+const PEDIDO_AL_JUGAR_KEY = "avisos-pedido-al-jugar";
+const PEDIR_CADA_MS = 7 * 24 * 60 * 60 * 1000;
+
+function tocaPedirAvisos(): boolean {
+  if (avisosSilenciados()) return false;
+  try {
+    const antes = Number(localStorage.getItem(PEDIDO_AL_JUGAR_KEY));
+    if (antes > 0 && Date.now() - antes < PEDIR_CADA_MS) return false;
+    localStorage.setItem(PEDIDO_AL_JUGAR_KEY, String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Lo relacionado a la confirmación de los convocados (ver
@@ -73,77 +98,112 @@ export function RespuestaCard({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const push = usePushSubscription();
+  const [pedirAvisos, setPedirAvisos] = useState(false);
 
   function responder(juega: boolean) {
     setError(null);
     startTransition(async () => {
       const result = await responderConvocatoria(partidoId, juega);
-      if (result.error) setError(result.error);
-      else router.refresh();
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+      // Recién anotado es cuando más sentido tiene: se le ofrece enterarse si cambia algo.
+      if (juega && sePuedenPedir(push.estado) && tocaPedirAvisos())
+        setPedirAvisos(true);
     });
   }
 
+  // Va en el mismo lugar en los dos casos: al refrescar cambia la respuesta y la hoja sigue abierta.
+  const hojaAvisos = (
+    <HojaAvisos
+      abierta={pedirAvisos}
+      onCerrar={() => setPedirAvisos(false)}
+      onNoMostrarMas={() => {
+        silenciarAvisos();
+        setPedirAvisos(false);
+      }}
+      push={push}
+      intro={
+        <p className="text-sm text-zinc-300">
+          <span className="font-semibold text-primary-400">
+            Listo, estás anotado.
+          </span>{" "}
+          ¿Te avisamos si se cancela o cuando salen los equipos?
+        </p>
+      }
+    />
+  );
+
   if (respuesta === "pendiente") {
     return (
-      <Card className="flex flex-col gap-3 border-primary-500/30 p-4">
-        <div>
-          <p className="font-semibold text-white">Estás convocado</p>
-          <p className="text-sm text-zinc-400">
-            Confirmá si jugás para que el admin sepa con quién cuenta.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            onClick={() => responder(true)}
-            disabled={pending}
-            className="flex-1"
-          >
-            Juego
-          </Button>
-          <Button
-            type="button"
-            variant="danger"
-            onClick={() => responder(false)}
-            disabled={pending}
-            className="flex-1"
-          >
-            No juego
-          </Button>
-        </div>
-        <ErrorMsg text={error} />
-      </Card>
+      <>
+        <Card className="flex flex-col gap-3 border-primary-500/30 p-4">
+          <div>
+            <p className="font-semibold text-white">Estás convocado</p>
+            <p className="text-sm text-zinc-400">
+              Confirmá si jugás para que el admin sepa con quién cuenta.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              onClick={() => responder(true)}
+              disabled={pending}
+              className="flex-1"
+            >
+              Juego
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => responder(false)}
+              disabled={pending}
+              className="flex-1"
+            >
+              No juego
+            </Button>
+          </div>
+          <ErrorMsg text={error} />
+        </Card>
+        {hojaAvisos}
+      </>
     );
   }
 
   const juega = respuesta === "juega";
   return (
-    <Card className="flex flex-col gap-2 p-4">
-      <div className="flex items-center justify-between gap-3">
-        {juega ? (
-          <p className="text-sm font-semibold text-primary-400">
-            ✓ Confirmaste que jugás.
-          </p>
-        ) : (
-          <p className="text-sm font-semibold text-danger-400">
-            Avisaste que no jugás.
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => responder(!juega)}
-          disabled={pending}
-          className="shrink-0 text-xs font-semibold text-zinc-400 hover:text-white disabled:opacity-50"
-        >
-          {pending
-            ? "Guardando..."
-            : juega
-              ? "Al final no juego"
-              : "Al final juego"}
-        </button>
-      </div>
-      <ErrorMsg text={error} />
-    </Card>
+    <>
+      <Card className="flex flex-col gap-2 p-4">
+        <div className="flex items-center justify-between gap-3">
+          {juega ? (
+            <p className="text-sm font-semibold text-primary-400">
+              ✓ Confirmaste que jugás.
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-danger-400">
+              Avisaste que no jugás.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => responder(!juega)}
+            disabled={pending}
+            className="shrink-0 text-xs font-semibold text-zinc-400 hover:text-white disabled:opacity-50"
+          >
+            {pending
+              ? "Guardando..."
+              : juega
+                ? "Al final no juego"
+                : "Al final juego"}
+          </button>
+        </div>
+        <ErrorMsg text={error} />
+      </Card>
+      {hojaAvisos}
+    </>
   );
 }
 
@@ -224,7 +284,13 @@ export function RespuestaAdmin({
     return <RespuestaBadge respuesta={respuesta} />;
   }
   if (respuesta === "pendiente" || cambiando) {
-    return <RespuestaSelect partidoId={partidoId} jugadorId={jugadorId} respuesta={respuesta} />;
+    return (
+      <RespuestaSelect
+        partidoId={partidoId}
+        jugadorId={jugadorId}
+        respuesta={respuesta}
+      />
+    );
   }
   return (
     <span className="flex shrink-0 items-center gap-2">

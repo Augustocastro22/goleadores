@@ -6,6 +6,7 @@ import type { Carta } from "@/lib/carta";
 import PlantelGrid from "./PlantelGrid";
 import CartasGrid from "./CartasGrid";
 import ArmadorCancha from "@/components/cancha/ArmadorCancha";
+import AvisosPlantel from "./AvisosPlantel";
 
 type Tab = "plantel" | "cartas" | "formacion";
 
@@ -24,6 +25,7 @@ export default function JugadoresTabs({
   votaPeor,
   cartas,
   tabInicial,
+  avisos,
 }: {
   jugadores: Miembro[];
   goleadores: RankingRow[];
@@ -33,7 +35,10 @@ export default function JugadoresTabs({
   votaPeor: boolean;
   cartas: Record<string, Carta>;
   tabInicial: Tab;
+  /** Solo para el admin: quiénes reciben los avisos en algún celular, y el link con los pasos. */
+  avisos: { conAvisos: string[]; url: string } | null;
 }) {
+  const conAvisos = avisos ? new Set(avisos.conAvisos) : null;
   const [tab, setTab] = useState<Tab>(tabInicial);
 
   return (
@@ -64,14 +69,24 @@ export default function JugadoresTabs({
       </p>
 
       {tab === "plantel" ? (
-        <PlantelGrid
-          jugadores={jugadores}
-          goleadores={goleadores}
-          mvpRows={mvpRows}
-          peorRows={peorRows}
-          votaMvp={votaMvp}
-          votaPeor={votaPeor}
-        />
+        <>
+          {avisos && (
+            <AvisosPlantel
+              sinAvisos={jugadores.filter((j) => !conAvisos!.has(j.id)).map((j) => j.apodo)}
+              total={jugadores.length}
+              url={avisos.url}
+            />
+          )}
+          <PlantelGrid
+            jugadores={jugadores}
+            goleadores={goleadores}
+            mvpRows={mvpRows}
+            peorRows={peorRows}
+            votaMvp={votaMvp}
+            votaPeor={votaPeor}
+            conAvisos={conAvisos}
+          />
+        </>
       ) : tab === "cartas" ? (
         <CartasGrid jugadores={jugadores} cartas={cartas} />
       ) : (

@@ -58,6 +58,18 @@ export function IconBell(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function IconBellOff(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" strokeWidth={2} stroke="currentColor" {...props}>
+      <path
+        d="M8.7 3.6A6 6 0 0 1 18 8c0 3.2.6 5.4 1.3 6.8M17 17H3s3-2 3-9c0-.6.1-1.2.3-1.8M10.3 21a1.94 1.94 0 0 0 3.4 0M3 3l18 18"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function IconTrophy(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" strokeWidth={1.8} stroke="currentColor" {...props}>

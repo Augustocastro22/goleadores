@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { diaArgentina } from "@/lib/visitas";
+import { resumenAvisos } from "@/lib/push/avisos-metricas";
 
 /**
  * Métricas de uso de toda la app para /metricas (solo el dueño). Se lee todo
@@ -126,6 +127,7 @@ export async function getMetricas(admin: SupabaseClient) {
     bloqueos,
     push,
     usuariosAuth,
+    suscripciones,
   ] = await Promise.all([
     todas<Perfil>((a, b) => admin.from("profiles").select("id, nombre, apellido, apodo, created_at, eliminado_en").range(a, b)),
     todas<{ id: string; nombre: string; created_at: string }>((a, b) => admin.from("grupos").select("id, nombre, created_at").range(a, b)),
@@ -150,6 +152,8 @@ export async function getMetricas(admin: SupabaseClient) {
     desdeFecha<{ created_at: string }>("bloqueos_disponibilidad", "created_at"),
     desdeFecha<{ created_at: string }>("push_subscriptions", "created_at"),
     admin.auth.admin.listUsers({ perPage: 1000 }),
+    // Todas (no solo las nuevas): para ver cuántos de los que entran tienen los avisos.
+    todas<{ user_id: string; endpoint: string }>((a, b) => admin.from("push_subscriptions").select("user_id, endpoint").range(a, b)),
   ]);
 
   // Sin la migración 0043 todavía no existe resultado_cargado_en: se reintenta sin esa columna.
@@ -161,7 +165,7 @@ export async function getMetricas(admin: SupabaseClient) {
     ).data;
   }
 
-  const errores = [perfiles, grupos, miembros, votos, votosDesempate, desafios, mensajes, encuestas, votosEncuesta, bloqueos, push]
+  const errores = [perfiles, grupos, miembros, votos, votosDesempate, desafios, mensajes, encuestas, votosEncuesta, bloqueos, push, suscripciones]
     .map((r) => r.error)
     .filter(Boolean) as string[];
 
@@ -215,6 +219,12 @@ export async function getMetricas(admin: SupabaseClient) {
   for (let i = 0; i < 14; i++) porDia.set(sumarDias(desde14, i), new Set());
   for (const v of visitas.data) porDia.get(v.dia)?.add(v.jugador_id);
   const activosPorDia = [...porDia].map(([dia, jugadores]) => ({ dia, cantidad: jugadores.size }));
+
+  // De los que entraron en los últimos 14 días, cuántos reciben los avisos (y en qué).
+  const avisos = resumenAvisos(
+    suscripciones.data,
+    visitas.data.filter((v) => v.dia >= desde14).map((v) => v.jugador_id)
+  );
 
   // Quiénes entraron esta semana.
   const visitasSemana = new Map<string, string[]>();
@@ -288,6 +298,7 @@ export async function getMetricas(admin: SupabaseClient) {
     semanas,
     indicadores,
     activosPorDia,
+    avisos,
     entraron,
     nuevos,
     gruposActivos,

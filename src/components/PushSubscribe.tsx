@@ -3,10 +3,11 @@
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import PushInstrucciones from "@/components/PushInstrucciones";
+import GuiaIphone from "@/components/avisos/GuiaIphone";
 import { usePushSubscription } from "@/lib/push/use-push-subscription";
 
 export default function PushSubscribe() {
-  const { estado, plataforma, working, error, activar, desactivar } = usePushSubscription();
+  const { estado, plataforma, navegador, working, error, activar, desactivar } = usePushSubscription();
 
   if (estado === "cargando") return null;
 
@@ -20,7 +21,11 @@ export default function PushSubscribe() {
         </p>
       </div>
 
-      <PushInstrucciones estado={estado} plataforma={plataforma} className="text-sm text-zinc-500" />
+      {estado === "requiere-instalar" ? (
+        <GuiaIphone navegador={navegador} />
+      ) : (
+        <PushInstrucciones estado={estado} plataforma={plataforma} className="text-sm text-zinc-500" />
+      )}
 
       {estado === "inactivo" && (
         <Button type="button" size="sm" onClick={activar} disabled={working} className="self-start">

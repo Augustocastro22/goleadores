@@ -3,9 +3,9 @@ import type { Plataforma, PushEstado } from "@/lib/push/use-push-subscription";
 const fuerte = "font-medium text-zinc-300";
 
 /**
- * Qué hacer para poder activar las notificaciones, según el caso: instalar la
- * app en iPhone, salir del navegador de Instagram, o desbloquearlas. Para los
- * demás estados no muestra nada.
+ * Qué hacer para poder activar las notificaciones, según el caso: salir del
+ * navegador de Instagram o desbloquearlas. Agregarla al inicio del iPhone se
+ * explica con dibujos en GuiaIphone. Para los demás estados no muestra nada.
  */
 export default function PushInstrucciones({
   estado,
@@ -16,24 +16,6 @@ export default function PushInstrucciones({
   plataforma: Plataforma;
   className?: string;
 }) {
-  if (estado === "requiere-instalar") {
-    return (
-      <div className={className}>
-        <p>En iPhone las notificaciones solo llegan si agregás Goleadores a tu pantalla de inicio:</p>
-        <ol className="mt-1.5 list-decimal space-y-1 pl-5">
-          <li>
-            Tocá <span className={fuerte}>Compartir</span> (el cuadradito con la flecha para arriba; si no
-            lo ves, está en el menú <span className={fuerte}>⋯</span>).
-          </li>
-          <li>
-            Elegí <span className={fuerte}>Agregar a inicio</span> (si no aparece, deslizá la lista para abajo).
-          </li>
-          <li>Abrí Goleadores desde el ícono nuevo y activá las notificaciones desde ahí.</li>
-        </ol>
-      </div>
-    );
-  }
-
   if (estado === "navegador-app") {
     return (
       <p className={className}>
