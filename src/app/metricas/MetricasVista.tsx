@@ -1,6 +1,7 @@
 import Card from "@/components/ui/Card";
 import type { Metricas } from "@/lib/metricas";
 import { ETIQUETA_PLATAFORMA, type PlataformaAviso } from "@/lib/push/avisos-metricas";
+import { ListaEntraron, ListaNuevos, TablaGrupos } from "./Listas";
 
 const formatoCorto = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "numeric", timeZone: "UTC" });
 const formatoDiaSemana = new Intl.DateTimeFormat("es-AR", { weekday: "narrow", timeZone: "UTC" });
@@ -121,33 +122,8 @@ export default function MetricasVista({ m }: { m: Metricas }) {
         </div>
       </Card>
 
-      <Titulo detalle="de los que entraron en 14 días">Reciben avisos</Titulo>
-      <Card className="flex flex-col gap-3 p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm text-zinc-300">
-            <span className="text-2xl font-extrabold text-white tabular-nums">{m.avisos.conAvisos}</span> de{" "}
-            {m.avisos.activos}
-          </p>
-          <span className="text-lg font-bold text-primary-400 tabular-nums">
-            {m.avisos.activos > 0 ? Math.round((m.avisos.conAvisos / m.avisos.activos) * 100) : 0}%
-          </span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full rounded-full bg-primary-500"
-            style={{ width: `${m.avisos.activos > 0 ? (m.avisos.conAvisos / m.avisos.activos) * 100 : 0}%` }}
-          />
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-          {(Object.keys(ETIQUETA_PLATAFORMA) as PlataformaAviso[])
-            .filter((p) => p !== "otro" || m.avisos.porPlataforma.otro > 0)
-            .map((p) => (
-              <span key={p}>
-                {ETIQUETA_PLATAFORMA[p]}: <span className="font-semibold text-zinc-200 tabular-nums">{m.avisos.porPlataforma[p]}</span>
-              </span>
-            ))}
-        </div>
-      </Card>
+      <Titulo detalle="últimos 14 días">Avisos activados</Titulo>
+      <AvisosActivados avisos={m.avisos} />
 
       <Titulo detalle={`últimas ${m.semanas.length}`}>Por semana</Titulo>
       <Card className="overflow-x-auto">
@@ -187,73 +163,13 @@ export default function MetricasVista({ m }: { m: Metricas }) {
       </Card>
 
       <Titulo detalle={`${m.entraron.length} personas`}>Quiénes entraron esta semana</Titulo>
-      <Card className="divide-y divide-border/60">
-        {m.entraron.length === 0 && <p className="p-4 text-sm text-zinc-500">Nadie todavía.</p>}
-        {m.entraron.map((u) => (
-          <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-            <div className="min-w-0">
-              <div className="truncate text-sm text-white">{u.nombre}</div>
-              <div className="truncate text-xs text-zinc-500">{u.grupos.join(", ") || "Sin grupo"}</div>
-            </div>
-            <div className="shrink-0 text-right text-xs text-zinc-400 tabular-nums">
-              {u.dias} {u.dias === 1 ? "día" : "días"}
-              <div className="text-zinc-600">últ. {corto(u.ultimo)}</div>
-            </div>
-          </div>
-        ))}
-      </Card>
+      <ListaEntraron personas={m.entraron.map((u) => ({ ...u, ultimoTexto: corto(u.ultimo) }))} />
 
       <Titulo detalle="últimos 14 días">Usuarios nuevos</Titulo>
-      <Card className="divide-y divide-border/60">
-        {m.nuevos.length === 0 && <p className="p-4 text-sm text-zinc-500">Nadie se registró.</p>}
-        {m.nuevos.map((u) => (
-          <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-            <div className="min-w-0">
-              <div className="truncate text-sm text-white">{u.nombre}</div>
-              <div className="truncate text-xs text-zinc-500">{u.email}</div>
-              <div className={`truncate text-xs ${u.grupos.length ? "text-zinc-400" : "text-gold-400"}`}>
-                {u.grupos.join(", ") || "Sin grupo"}
-              </div>
-            </div>
-            <div className="shrink-0 text-right text-xs text-zinc-400 tabular-nums">
-              {formatoFechaHora.format(new Date(u.creado))}
-              {u.entroDespues && <div className="text-primary-400">volvió</div>}
-            </div>
-          </div>
-        ))}
-      </Card>
+      <ListaNuevos personas={m.nuevos.map((u) => ({ ...u, creadoTexto: formatoFechaHora.format(new Date(u.creado)) }))} />
 
       <Titulo detalle="esta semana">Grupos con movimiento</Titulo>
-      <Card className="overflow-x-auto">
-        {m.gruposActivos.length === 0 ? (
-          <p className="p-4 text-sm text-zinc-500">Ningún grupo tuvo actividad.</p>
-        ) : (
-          <table className="w-full text-sm tabular-nums">
-            <thead>
-              <tr className="border-b border-border text-[11px] text-zinc-500">
-                <th className="px-3 py-2 text-left font-medium">Grupo</th>
-                <th className="px-2 py-2 text-right font-medium">Entraron</th>
-                <th className="px-2 py-2 text-right font-medium">Partidos</th>
-                <th className="px-2 py-2 text-right font-medium">Result.</th>
-                <th className="px-2 py-2 text-right font-medium">Votos</th>
-                <th className="px-3 py-2 text-right font-medium">Nuevos</th>
-              </tr>
-            </thead>
-            <tbody className="text-zinc-300">
-              {m.gruposActivos.map((g) => (
-                <tr key={g.id} className="border-b border-border/50 last:border-0">
-                  <td className="max-w-[9rem] truncate px-3 py-1.5 text-white">{g.nombre}</td>
-                  {[g.activos, g.partidos, g.resultados, g.votos, g.nuevosMiembros].map((v, i) => (
-                    <td key={i} className={`px-2 py-1.5 text-right last:pr-3 ${v === 0 ? "text-zinc-600" : ""}`}>
-                      {v}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+      <TablaGrupos grupos={m.gruposActivos} />
 
       <Titulo detalle={`desde ${corto(m.semanas[0])}`}>Últimas sugerencias y fallas</Titulo>
       <Card className="mb-6 divide-y divide-border/60">
@@ -271,5 +187,58 @@ export default function MetricasVista({ m }: { m: Metricas }) {
         ))}
       </Card>
     </div>
+  );
+}
+
+/**
+ * De los que abrieron la app en los últimos 14 días, cuántos tienen los
+ * avisos prendidos en algún celular o compu, y en cuáles.
+ */
+function AvisosActivados({ avisos }: { avisos: Metricas["avisos"] }) {
+  const { activos, conAvisos, porPlataforma, enVarias } = avisos;
+  const porcentaje = activos > 0 ? Math.round((conAvisos / activos) * 100) : 0;
+  const plataformas = (Object.keys(ETIQUETA_PLATAFORMA) as PlataformaAviso[]).filter(
+    (p) => p !== "otro" || porPlataforma.otro > 0
+  );
+  const sumaPlataformas = plataformas.reduce((t, p) => t + porPlataforma[p], 0);
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm text-zinc-300">
+          <span className="text-2xl font-extrabold text-white tabular-nums">{conAvisos}</span> de {activos} personas
+        </p>
+        <span className="text-lg font-bold text-primary-400 tabular-nums">{porcentaje}%</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full bg-primary-500" style={{ width: `${porcentaje}%` }} />
+      </div>
+      <p className="text-xs leading-relaxed text-zinc-400">
+        De las {activos} personas que abrieron la app en los últimos 14 días, {conAvisos}{" "}
+        {conAvisos === 1 ? "tiene" : "tienen"} los avisos activados en algún celular o compu. Los otros{" "}
+        {activos - conAvisos} no reciben convocatorias, recordatorios ni votaciones si no entran a la app.
+      </p>
+      <div className="border-t border-border/60 pt-3">
+        <p className="mb-1 text-[11px] text-zinc-500">Dónde los tienen</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+          {plataformas.map((p) => (
+            <span key={p}>
+              {ETIQUETA_PLATAFORMA[p]}: <span className="font-semibold text-zinc-200 tabular-nums">{porPlataforma[p]}</span>
+            </span>
+          ))}
+        </div>
+        {sumaPlataformas > conAvisos && (
+          <p className="mt-1 text-[11px] text-zinc-500">
+            Suman {sumaPlataformas} y no {conAvisos} porque {enVarias}{" "}
+            {enVarias === 1
+              ? "persona los tiene en más de un lado (por ejemplo, en el iPhone y en Chrome de la compu) y cuenta"
+              : "personas los tienen en más de un lado (por ejemplo, en el iPhone y en Chrome de la compu) y cuentan"}{" "}
+            en cada uno.
+          </p>
+        )}
+      </div>
+      <p className="text-[11px] text-zinc-500">
+        En «Quiénes entraron esta semana» podés filtrar quién los tiene y quién no.
+      </p>
+    </Card>
   );
 }

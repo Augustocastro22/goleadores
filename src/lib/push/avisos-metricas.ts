@@ -33,6 +33,8 @@ export interface ResumenAvisos {
   conAvisos: number;
   /** De esos, cuántos los tienen en cada plataforma (uno puede estar en dos). */
   porPlataforma: Record<PlataformaAviso, number>;
+  /** Cuántos los tienen en más de una plataforma: por ellos la suma de porPlataforma pasa a conAvisos. */
+  enVarias: number;
 }
 
 export function resumenAvisos(
@@ -48,5 +50,6 @@ export function resumenAvisos(
   }
   const porPlataforma: Record<PlataformaAviso, number> = { apple: 0, google: 0, mozilla: 0, otro: 0 };
   for (const plataformas of plataformasDe.values()) for (const p of plataformas) porPlataforma[p]++;
-  return { activos: idsActivos.size, conAvisos: plataformasDe.size, porPlataforma };
+  const enVarias = [...plataformasDe.values()].filter((plataformas) => plataformas.size > 1).length;
+  return { activos: idsActivos.size, conAvisos: plataformasDe.size, porPlataforma, enVarias };
 }

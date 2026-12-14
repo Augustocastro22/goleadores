@@ -226,6 +226,9 @@ export async function getMetricas(admin: SupabaseClient) {
     visitas.data.filter((v) => v.dia >= desde14).map((v) => v.jugador_id)
   );
 
+  // Quiénes tienen los avisos en algún celular o navegador (para marcarlos y filtrar en las listas).
+  const conAvisos = new Set(suscripciones.data.map((s) => s.user_id));
+
   // Quiénes entraron esta semana.
   const visitasSemana = new Map<string, string[]>();
   for (const v of visitas.data) {
@@ -238,6 +241,7 @@ export async function getMetricas(admin: SupabaseClient) {
       grupos: gruposDe.get(id) ?? [],
       dias: dias.length,
       ultimo: dias.sort().at(-1)!,
+      conAvisos: conAvisos.has(id),
     }))
     .sort((a, b) => b.dias - a.dias || b.ultimo.localeCompare(a.ultimo) || a.nombre.localeCompare(b.nombre));
 
@@ -252,6 +256,7 @@ export async function getMetricas(admin: SupabaseClient) {
       creado: p.created_at,
       grupos: gruposDe.get(p.id) ?? [],
       entroDespues: visitas.data.some((v) => v.jugador_id === p.id && v.dia > diaDe(p.created_at)),
+      conAvisos: conAvisos.has(p.id),
     }));
 
   // Grupos con movimiento esta semana.

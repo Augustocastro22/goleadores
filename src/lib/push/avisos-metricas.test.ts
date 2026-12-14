@@ -25,6 +25,8 @@ describe("resumenAvisos", () => {
       activos: 3,
       conAvisos: 2,
       porPlataforma: { apple: 1, google: 2, mozilla: 0, otro: 0 },
+      // "a" está en iPhone y en Chrome: por eso las plataformas suman 3 y no 2.
+      enVarias: 1,
     });
   });
 
