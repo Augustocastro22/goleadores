@@ -103,14 +103,47 @@ function Pelota({ size }: { size: number }) {
   );
 }
 
-/** Los goles de un jugador: una pelota por gol, o una pelota y el número si son muchos. */
-function golesComo(goles: number, maxPelotas: number, tam: number) {
+/**
+ * Los goles de un jugador: una pelota por gol, en el lugar que le deja el
+ * nombre (`libre` de ancho, `altoMax` de alto). Primero en un renglón; si no
+ * entran, en dos; si tampoco, toman más lugar del nombre y, al final, se enciman
+ * un poco. Solo con muchísimos goles, una pelota y el número.
+ */
+function golesComo(goles: number, tam: number, libre: number, altoMax: number) {
   const separacion = Math.round(tam * 0.16);
-  if (goles <= maxPelotas) {
-    return { pelotas: goles, numero: null as number | null, ancho: goles * tam + (goles - 1) * separacion };
+  // [renglones, el paso mínimo entre pelotas (en tamaños: menos de 1 es encimadas), qué parte del renglón pueden usar]
+  const intentos = [
+    [1, 1, 0.46],
+    [2, 1, 0.46],
+    [2, 1, 0.6],
+    [2, 0.72, 0.6],
+  ] as const;
+  for (const [renglones, pasoMin, parte] of intentos) {
+    const anchoMax = libre * parte;
+    const porRenglon = Math.ceil(goles / renglones);
+    if (renglones > 1 && porRenglon < 2) continue;
+    const t = renglones === 1 ? tam : Math.min(tam, Math.floor((altoMax - separacion) / 2));
+    const paso = porRenglon > 1 ? Math.min(t + separacion, (anchoMax - t) / (porRenglon - 1)) : t;
+    if (t >= tam * 0.7 && paso >= t * pasoMin) {
+      return {
+        renglones: Array.from({ length: renglones }, (_, r) => Math.min(porRenglon, goles - r * porRenglon)),
+        tam: t,
+        paso: Math.floor(paso),
+        numero: null as number | null,
+        ancho: Math.ceil(t + (porRenglon - 1) * Math.floor(paso)),
+        tamNumero: 0,
+      };
+    }
   }
   const tamNumero = Math.round(tam * 1.15);
-  return { pelotas: 1, numero: goles, ancho: tam + separacion + anchoTexto(String(goles), tamNumero), tamNumero };
+  return {
+    renglones: [1],
+    tam,
+    paso: tam,
+    numero: goles,
+    ancho: tam + separacion + anchoTexto(String(goles), tamNumero),
+    tamNumero,
+  };
 }
 
 /** El escudo de un equipo: el del grupo si hay, o un círculo con las iniciales. */
@@ -408,15 +441,16 @@ export async function imagenPartido({
       totalColumnas === 1 ? Math.min(W, px(820)) : Math.floor((W - gapColumnas * (totalColumnas - 1)) / totalColumnas);
     const tamFoto = Math.round(altoFila * 0.74);
     const tamPelota = Math.round(altoFila * (totalColumnas > 1 ? 0.36 : 0.42));
-    const maxPelotas = totalColumnas > 1 ? 3 : 5;
     const fotos = await Promise.all(lados.map((l) => Promise.all(l.filas.slice(0, capacidad).map((j) => comoDataUrl(j.fotoUrl)))));
 
     const fila = (j: JugadorPartido, foto: string | null, color: string, i: number) => {
-      const g = golesComo(j.goles, maxPelotas, tamPelota);
       const padIzq = Math.round(altoFila * 0.13);
       const padDer = Math.round(altoFila * 0.24);
       const gap = Math.round(altoFila * 0.2);
-      const anchoNombre = anchoColumna - padIzq - padDer - tamFoto - g.ancho - gap * 2 - 4;
+      // El lugar para el nombre y las pelotas: las pelotas toman lo que necesitan (hasta un poco más de la mitad).
+      const libre = anchoColumna - padIzq - padDer - tamFoto - gap * 2 - 4;
+      const g = golesComo(j.goles, tamPelota, libre, Math.round(altoFila * 0.82));
+      const anchoNombre = libre - g.ancho;
       const tamMax = Math.round(altoFila * (totalColumnas > 1 ? 0.46 : 0.52));
       const tam = tamQueEntra(etiqueta(j), anchoNombre, tamMax, Math.round(tamMax * 0.72));
       return (
@@ -438,11 +472,19 @@ export async function imagenPartido({
           <span style={{ display: "flex", width: anchoNombre, fontSize: tam, textTransform: "uppercase", whiteSpace: "nowrap" }}>
             {recortar(etiqueta(j), anchoNombre, tam)}
           </span>
-          <div style={{ display: "flex", alignItems: "center", gap: Math.round(tamPelota * 0.16) }}>
-            {Array.from({ length: g.pelotas }, (_, p) => (
-              <Pelota key={p} size={tamPelota} />
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: Math.round(tamPelota * 0.12) }}>
+            {g.renglones.map((cuantas, r) => (
+              <div key={r} style={{ display: "flex", alignItems: "center", gap: Math.round(tamPelota * 0.16) }}>
+                <div style={{ display: "flex", width: g.tam + (cuantas - 1) * g.paso, height: g.tam, position: "relative" }}>
+                  {Array.from({ length: cuantas }, (_, p) => (
+                    <div key={p} style={{ display: "flex", position: "absolute", left: p * g.paso, top: 0 }}>
+                      <Pelota size={g.tam} />
+                    </div>
+                  ))}
+                </div>
+                {g.numero !== null && <span style={{ fontSize: g.tamNumero, color: acento, lineHeight: 1 }}>{g.numero}</span>}
+              </div>
             ))}
-            {g.numero !== null && <span style={{ fontSize: g.tamNumero, color: acento, lineHeight: 1 }}>{g.numero}</span>}
           </div>
         </div>
       );
