@@ -11,7 +11,15 @@ import { ComponentType, SVGProps } from "react";
 import GrupoLogo from "@/components/ui/GrupoLogo";
 import { BotonCompartir, type Imagen } from "@/components/Compartir";
 import { OPCION_COLOR, OPCION_DISENO, OPCION_NOMBRES } from "@/lib/compartir/opciones";
-import { jugoDeLosDosTipos, leerFiltroPartidos, type FiltroPartidos } from "@/lib/tipos-partido";
+import {
+  entraEnFiltro,
+  ganadoresDeVotaciones,
+  hayDosTipos,
+  leerFiltroPartidos,
+  tiposDePartidos,
+  vecesElegido,
+  type FiltroPartidos,
+} from "@/lib/tipos-partido";
 import { historialDesafios, type DesafioVista, type HistorialRival } from "@/lib/desafios";
 import { RESULTADO_CLASS, RESULTADO_PLURAL } from "@/lib/resultado";
 import PilaSobres, { SoloSiAbierto } from "@/components/sobres/PilaSobres";
@@ -20,14 +28,16 @@ import type { DatosSobre, GanadorSobre } from "@/components/sobres/comun";
 export default async function EstadisticasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ goles?: string }>;
+  searchParams: Promise<{ tipo?: string; goles?: string }>;
 }) {
   const { supabase, grupo } = await requireGrupo();
-  // La tabla de goleadores: de todos los partidos, solo contra otros equipos o solo entre ellos.
-  const filtro = leerFiltroPartidos((await searchParams).goles);
+  // Las tablas (goleadores, MVP y Peor): de todos los partidos, solo contra otros equipos o solo entre ellos.
+  // ?goles= es el nombre de antes, cuando el filtro era solo de goleadores (links viejos).
+  const { tipo, goles: tipoViejo } = await searchParams;
+  const filtro = leerFiltroPartidos(tipo ?? tipoViejo);
   // Cada ranking de votos se muestra solo si el grupo vota esa categoría (los
   // votos de cuando sí votaba quedan guardados y vuelven si se reactiva).
-  const [config, goleadores, mvp, peor, partidosRes, desafiosRes, dosTipos] = await Promise.all([
+  const [config, goleadores, mvp, peor, partidosRes, desafiosRes, tipos, ganadores] = await Promise.all([
     getConfig(supabase, grupo.id),
     filtro === "todos"
       ? supabase.rpc("get_goleadores", { p_grupo_id: grupo.id })
@@ -44,8 +54,20 @@ export default async function EstadisticasPage({
       .order("created_at", { ascending: false })
       .limit(10),
     supabase.rpc("get_desafios", { p_grupo_id: grupo.id }),
-    jugoDeLosDosTipos(supabase, grupo.id),
+    tiposDePartidos(supabase, grupo.id),
+    filtro === "todos" ? null : ganadoresDeVotaciones(supabase, grupo.id),
   ]);
+  const dosTipos = hayDosTipos(tipos);
+  // MVP y Peor de los partidos del filtro: las mismas filas que goleadores (ya filtradas, con sus
+  // partidos jugados de ese tipo) y las veces que ganó cada uno en esos partidos.
+  const partidosDelFiltro = new Set(tipos.jugados.filter((id) => entraEnFiltro(filtro, tipos.internos.has(id))));
+  const rankingVotos = (tipoVoto: "MVP" | "PEOR", todas: RankingRow[]): RankingRow[] => {
+    if (!ganadores) return todas;
+    const veces = vecesElegido(ganadores, tipoVoto, partidosDelFiltro);
+    return ((goleadores.data ?? []) as RankingRow[]).map((r) => ({ ...r, veces_elegido: veces.get(r.jugador_id) ?? 0 }));
+  };
+  const mvpRows = rankingVotos("MVP", (mvp.data ?? []) as RankingRow[]);
+  const peorRows = rankingVotos("PEOR", (peor.data ?? []) as RankingRow[]);
   const historial = historialDesafios((desafiosRes.data ?? []) as DesafioVista[]);
   const votacionActiva = grupoVota(config);
 
@@ -129,6 +151,8 @@ export default async function EstadisticasPage({
     if (mvpSobre) sobres.push(mvpSobre);
     if (peorSobre) sobres.push(peorSobre);
   }
+  // La línea "Último partido" de MVP y Peor, solo si ese partido entra en el filtro.
+  const ultimoEnFiltro = ultimoPartidoCerradoId !== null && partidosDelFiltro.has(ultimoPartidoCerradoId);
   const sobreId = (tipo: "mvp" | "peor") =>
     sobres.find((s) => s.id.endsWith(`-${tipo}`))?.id;
 
@@ -146,6 +170,7 @@ export default async function EstadisticasPage({
             hasta={formatearDia(sobresHasta)}
           />
         )}
+        {dosTipos && <FiltroTablas actual={filtro} />}
       </div>
       <RankingList
         titulo="Goleadores"
@@ -172,7 +197,6 @@ export default async function EstadisticasPage({
           ],
         }}
         valueLabel="Goles"
-        debajoDelTitulo={dosTipos ? <FiltroGoleadores actual={filtro} /> : undefined}
       />
       {config.vota_mvp && (
         <RankingList
@@ -180,13 +204,13 @@ export default async function EstadisticasPage({
           tipo="mvp"
           icon={IconTrophy}
           iconClassName="bg-gold-500/15 text-gold-400"
-          rows={(mvp.data ?? []) as RankingRow[]}
+          rows={mvpRows}
           valueKey="veces_elegido"
           valueLabel="Veces"
           podio
-          ultimoPartidoGanadores={ultimoMvp}
+          ultimoPartidoGanadores={ultimoEnFiltro ? ultimoMvp : undefined}
           ultimoPartidoSobreId={sobreId("mvp")}
-          ultimoPartidoPendiente={ultimoDesempates.find((d) => d.tipo === "MVP" && !d.resuelto)}
+          ultimoPartidoPendiente={ultimoEnFiltro ? ultimoDesempates.find((d) => d.tipo === "MVP" && !d.resuelto) : undefined}
         />
       )}
       {config.vota_peor && (
@@ -195,13 +219,13 @@ export default async function EstadisticasPage({
           tipo="peor"
           icon={IconThumbsDown}
           iconClassName="bg-danger-500/15 text-danger-400"
-          rows={(peor.data ?? []) as RankingRow[]}
+          rows={peorRows}
           valueKey="veces_elegido"
           valueLabel="Veces"
           podio
-          ultimoPartidoGanadores={ultimoPeor}
+          ultimoPartidoGanadores={ultimoEnFiltro ? ultimoPeor : undefined}
           ultimoPartidoSobreId={sobreId("peor")}
-          ultimoPartidoPendiente={ultimoDesempates.find((d) => d.tipo === "PEOR" && !d.resuelto)}
+          ultimoPartidoPendiente={ultimoEnFiltro ? ultimoDesempates.find((d) => d.tipo === "PEOR" && !d.resuelto) : undefined}
         />
       )}
       {historial.length > 0 && <HistorialDesafios filas={historial} />}
@@ -258,12 +282,9 @@ function RankingList({
   ultimoPartidoSobreId,
   ultimoPartidoPendiente,
   compartir,
-  debajoDelTitulo,
 }: {
   /** El sobre del último partido: la línea con el ganador aparece recién cuando se abrió. */
   ultimoPartidoSobreId?: string;
-  /** Algo entre el título y la tabla (el filtro de partidos de Goleadores). */
-  debajoDelTitulo?: React.ReactNode;
   /** La imagen para compartir esta tabla (ver src/components/Compartir.tsx). */
   compartir?: Imagen;
   titulo: string;
@@ -299,7 +320,6 @@ function RankingList({
         <h2 className="min-w-0 flex-1 text-lg font-bold text-white">{titulo}</h2>
         {compartir && filas.length > 0 && <BotonCompartir {...compartir} />}
       </div>
-      {debajoDelTitulo}
       {ultimoPartidoPendiente ? (
         <p className="mb-3 pl-10 text-xs text-zinc-500">
           Último partido: empataron{" "}
@@ -353,14 +373,14 @@ const FILTROS: { valor: FiltroPartidos; texto: string }[] = [
   { valor: "entre_nosotros", texto: "Entre nosotros" },
 ];
 
-/** De qué partidos son los goles: solo aparece si el grupo jugó de los dos tipos. */
-function FiltroGoleadores({ actual }: { actual: FiltroPartidos }) {
+/** De qué partidos son las tablas (goleadores, MVP y Peor): solo aparece si el grupo jugó de los dos tipos. */
+function FiltroTablas({ actual }: { actual: FiltroPartidos }) {
   return (
-    <div className="mt-2 mb-3 flex gap-1.5">
+    <div className="flex flex-wrap gap-1.5">
       {FILTROS.map((f) => (
         <Link
           key={f.valor}
-          href={f.valor === "todos" ? "/estadisticas" : `/estadisticas?goles=${f.valor}`}
+          href={f.valor === "todos" ? "/estadisticas" : `/estadisticas?tipo=${f.valor}`}
           scroll={false}
           className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
             actual === f.valor

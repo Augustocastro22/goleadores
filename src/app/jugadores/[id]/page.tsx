@@ -8,7 +8,13 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Insignias, { type Insignia } from "@/components/Insignias";
 import { IconChevronRight } from "@/components/icons";
-import { leerFiltroPartidos, type FiltroPartidos } from "@/lib/tipos-partido";
+import {
+  entraEnFiltro,
+  ganadoresDeVotaciones,
+  leerFiltroPartidos,
+  vecesElegido,
+  type FiltroPartidos,
+} from "@/lib/tipos-partido";
 import { promedioGoles } from "@/lib/promedio";
 import { cargarCartas } from "@/lib/carta-db";
 import CartaJugador from "@/components/carta/CartaJugador";
@@ -133,9 +139,16 @@ export default async function JugadorDetallePage({
   // Si jugó de los dos tipos (contra otros equipos y entre ellos), se puede ver cada uno por separado.
   const hayDosTipos = internos.size > 0 && internos.size < misPartidos.length;
   const filtro: FiltroPartidos = hayDosTipos ? leerFiltroPartidos((await searchParams).tipo) : "todos";
-  const visibles = misPartidos.filter(
-    (mp) => filtro === "todos" || (filtro === "entre_nosotros") === internos.has(mp.partido_id)
-  );
+  const visibles = misPartidos.filter((mp) => entraEnFiltro(filtro, internos.has(mp.partido_id)));
+  // MVP y Peor de los partidos filtrados: quién ganó en cada partido (misma regla que get_ranking_votos).
+  let mvpFiltrado = vecesMvp;
+  let peorFiltrado = vecesPeor;
+  if (filtro !== "todos" && (votaMvp || votaPeor)) {
+    const idsVisibles = new Set(visibles.map((mp) => mp.partido_id));
+    const ganadores = await ganadoresDeVotaciones(supabase, grupo.id);
+    mvpFiltrado = vecesElegido(ganadores, "MVP", idsVisibles).get(id) ?? 0;
+    peorFiltrado = vecesElegido(ganadores, "PEOR", idsVisibles).get(id) ?? 0;
+  }
   const goles = filtro === "todos" ? golesTotales : visibles.reduce((total, mp) => total + mp.goles, 0);
   const partidosJugados = filtro === "todos" ? partidosTotales : visibles.length;
   const promedio = promedioGoles(goles, partidosJugados);
@@ -320,12 +333,9 @@ export default async function JugadorDetallePage({
             detalle={promedio && `${promedio} por partido`}
           />
           <StatCol value={partidosJugados} label="Partidos" />
-          {votaMvp && <StatCol value={vecesMvp} label="MVP" />}
-          {votaPeor && <StatCol value={vecesPeor} label="Peor" />}
+          {votaMvp && <StatCol value={mvpFiltrado} label="MVP" />}
+          {votaPeor && <StatCol value={peorFiltrado} label="Peor" />}
         </div>
-        {filtro !== "todos" && (votaMvp || votaPeor) && (
-          <p className="text-[11px] text-zinc-600">MVP y Peor cuentan todos los partidos.</p>
-        )}
         {misPartidos.length > 0 && (
           <div className="flex items-center justify-center gap-4">
             {(["G", "E", "P"] as const).map((r) => (
