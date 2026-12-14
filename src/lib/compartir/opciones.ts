@@ -8,7 +8,7 @@ import { COLOR_BASE, DISENOS } from "./temas";
  * /api/compartir.
  */
 
-/** El color del equipo, con la paleta del celular; se recuerda para la próxima. */
+/** El color del equipo: los de camiseta más comunes o la paleta del celular; se recuerda para la próxima. */
 export const OPCION_COLOR: OpcionImagen = {
   param: "color",
   items: [],

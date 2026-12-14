@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getContexto } from "@/lib/grupo";
-import { imagenRanking, type FilaRanking, type Formato, type NombresJugador } from "@/lib/compartir/imagenes";
+import { imagenRanking, leerFormato, type FilaRanking, type Formato, type NombresJugador } from "@/lib/compartir/imagenes";
 import { leerTema } from "@/lib/compartir/temas";
 import { imagenPartido, type JugadorPartido, type VistaPartido } from "@/lib/compartir/imagen-partido";
 import type { Profile, RankingRow } from "@/lib/types";
 import { leerFiltroPartidos } from "@/lib/tipos-partido";
 import { esPartidoInterno, getConfig, nombresDelPartido } from "@/lib/config";
 import type { DesafioVista } from "@/lib/desafios";
+import type { FormacionGuardada } from "@/lib/formacion";
 import { imagenResumenGrupo, imagenResumenPersonal } from "@/lib/compartir/imagen-resumen";
 import { cargarResumen, resumenVisible } from "@/lib/resumen-db";
 import { cargarCartas } from "@/lib/carta-db";
@@ -21,7 +22,7 @@ const TITULOS = {
 /*
  * Imagen para compartir (ver src/components/Compartir.tsx):
  *   ?que=goleadores&grupo=<id>&formato=historia|cuadrado[&filtro=rivales|entre_nosotros][&estilo=podio|lista]
- *   ?que=partido&partido=<id>&formato=historia|cuadrado[&vista=resultado|convocados]
+ *   ?que=partido&partido=<id>&formato=historia|publicacion|cuadrado[&vista=resultado|convocados|cancha]
  *   ?que=resumen&formato=… y ?que=resumen-grupo&grupo=<id>&formato=… (resumen de temporada; sin opciones)
  *   ?que=carta&jugador=<id>&formato=… (la carta de jugador en el grupo activo; sin opciones)
  * y, en las dos, &nombres=apodos|completos, &diseno=cancha|marco|franjas|rayos y &color=<6 dígitos hex>.
@@ -42,6 +43,7 @@ function ranking(rows: RankingRow[]): FilaRanking[] {
 }
 
 interface ParticipanteRow {
+  jugador_id: string;
   goles: number;
   equipo: 1 | 2;
   respuesta: "pendiente" | "juega" | "no_juega";
@@ -53,14 +55,12 @@ function leerNombres(valor: string | null): NombresJugador {
   return valor === "completos" ? "completos" : "apodos";
 }
 
-/** "Martes, 22 de septiembre · 21:00hs": solo la primera en mayúscula. */
-function fechaLarga(fecha: string, hora: string | null) {
-  const dia = new Date(fecha + "T00:00:00").toLocaleDateString("es-AR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  return dia.charAt(0).toUpperCase() + dia.slice(1) + (hora ? ` · ${hora.slice(0, 5)}hs` : "");
+/** "Martes 22 de septiembre": solo la primera en mayúscula. */
+function diaLargo(fecha: string) {
+  const dia = new Date(fecha + "T00:00:00")
+    .toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })
+    .replace(",", "");
+  return dia.charAt(0).toUpperCase() + dia.slice(1);
 }
 
 async function imagenDePartido(request: NextRequest, formato: Formato) {
@@ -81,7 +81,7 @@ async function imagenDePartido(request: NextRequest, formato: Formato) {
     getConfig(ctx.supabase, partido.grupo_id),
     ctx.supabase
       .from("partido_jugadores")
-      .select("goles, equipo, respuesta, profiles(apodo, nombre, apellido, foto_url)")
+      .select("jugador_id, goles, equipo, respuesta, profiles(apodo, nombre, apellido, foto_url)")
       .eq("partido_id", partido.id),
     partido.desafio_id
       ? ctx.supabase.rpc("get_desafios", { p_grupo_id: partido.grupo_id, p_desafio_id: partido.desafio_id })
@@ -96,6 +96,7 @@ async function imagenDePartido(request: NextRequest, formato: Formato) {
     participantes
       .filter((p) => p.equipo === equipo)
       .map((p) => ({
+        id: p.jugador_id,
         apodo: p.profiles.apodo,
         nombre: `${p.profiles.nombre} ${p.profiles.apellido}`.trim(),
         fotoUrl: p.profiles.foto_url,
@@ -113,7 +114,10 @@ async function imagenDePartido(request: NextRequest, formato: Formato) {
   // El mismo marcador que ve el grupo: el del desafío, o lo cargado más lo de los jugadores.
   const golesNosotros = desafio ? desafio.marcador_mios : partido.goles_otros + suma(equipo1);
   const golesRival = desafio ? desafio.marcador_rival : partido.goles_rival + suma(equipo2);
-  const vista: VistaPartido = params.get("vista") === "convocados" || !partido.jugado ? "convocados" : "resultado";
+  // Sin jugar no hay resultado: se muestran los convocados (o la cancha, si la pidieron).
+  const pedida = params.get("vista");
+  const vista: VistaPartido =
+    pedida === "cancha" ? "cancha" : pedida === "convocados" || !partido.jugado ? "convocados" : "resultado";
 
   // El MVP, si la votación ya cerró (la RPC no devuelve nada mientras está abierta).
   let mvp: JugadorPartido[] = [];
@@ -141,13 +145,16 @@ async function imagenDePartido(request: NextRequest, formato: Formato) {
       rival,
       golesNosotros: partido.jugado ? golesNosotros : null,
       golesRival: partido.jugado ? golesRival : null,
-      fecha: fechaLarga(partido.fecha, partido.hora),
+      dia: diaLargo(partido.fecha),
+      hora: partido.hora ? partido.hora.slice(0, 5) : null,
       lugar: partido.lugar,
-      equipo1,
+      // Contra otro equipo, los convocados son todos (aunque a alguno le haya quedado el equipo 2), como en La cancha.
+      equipo1: interno || vista === "resultado" ? equipo1 : [...equipo1, ...equipo2],
       equipo2: interno ? equipo2 : [],
       otros1: desafio ? Math.max(0, (golesNosotros ?? 0) - suma(equipo1)) : partido.goles_otros,
       otros2: interno ? partido.goles_rival : 0,
       mvp,
+      formacion: (partido.formacion ?? null) as FormacionGuardada | null,
     },
   });
   imagen.headers.set("Cache-Control", "private, no-store");
@@ -198,8 +205,10 @@ async function imagenDeCarta(request: NextRequest, formato: Formato) {
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  const formato: Formato = params.get("formato") === "cuadrado" ? "cuadrado" : "historia";
-  if (params.get("que") === "partido") return imagenDePartido(request, formato);
+  const pedido = leerFormato(params.get("formato"));
+  // La publicación (4:5) es solo de las imágenes de partido; las demás la arman cuadrada.
+  if (params.get("que") === "partido") return imagenDePartido(request, pedido);
+  const formato: Formato = pedido === "publicacion" ? "cuadrado" : pedido;
   if (params.get("que") === "resumen" || params.get("que") === "resumen-grupo") return imagenDeResumen(request, formato);
   if (params.get("que") === "carta") return imagenDeCarta(request, formato);
   if (params.get("que") !== "goleadores") return NextResponse.json({ error: "Imagen inválida." }, { status: 400 });

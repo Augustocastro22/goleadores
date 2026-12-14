@@ -31,7 +31,7 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
-import { BotonCompartir } from "@/components/Compartir";
+import { BotonCompartir, type Formato } from "@/components/Compartir";
 import { OPCION_COLOR, OPCION_DISENO, OPCION_NOMBRES } from "@/lib/compartir/opciones";
 import { IconChevronRight } from "@/components/icons";
 import type { DesafioVista } from "@/lib/desafios";
@@ -338,22 +338,36 @@ export default async function PartidoDetailPage({
     goles: p.goles,
   });
 
-  // Para compartir: el resultado con los goles (si ya se jugó) y los convocados.
+  // Para compartir: el resultado con los goles (si ya se jugó), los convocados y,
+  // si son al menos cinco, los convocados en la cancha.
+  const enLaCancha = participantes.filter((p) => p.respuesta !== "no_juega").length >= 5;
+  // Sin la formación guardada, la cancha sale armada sola (cada uno en cualquier puesto): se avisa cómo arreglarlo.
+  const avisoCancha = partido.formacion
+    ? undefined
+    : isAdmin
+      ? {
+          texto: "Todavía no guardaste la formación, así que cada uno sale en cualquier puesto. Para que salgan bien, armala en La cancha.",
+          enlace: { href: `/partidos/${id}/cancha`, texto: "Armar la formación" },
+        }
+      : {
+          texto: "Todavía no hay formación guardada, así que cada uno sale en cualquier puesto. Para que salgan bien, el admin la tiene que armar en La cancha.",
+          enlace: { href: `/partidos/${id}/cancha`, texto: "Ver La cancha" },
+        };
   const compartir =
     participantes.length > 0
       ? {
           ruta: `/api/compartir?que=partido&partido=${id}`,
           titulo: partido.jugado ? "Resultado del partido" : "Convocados del partido",
           archivo: partido.jugado ? "partido" : "convocados",
+          formatos: ["historia", "publicacion"] as Formato[],
           opciones: [
             {
               param: "vista",
-              items: partido.jugado
-                ? [
-                    { id: "resultado", label: "Resultado" },
-                    { id: "convocados", label: "Convocados" },
-                  ]
-                : [{ id: "convocados", label: "Convocados" }],
+              items: [
+                ...(partido.jugado ? [{ id: "resultado", label: "Resultado" }] : []),
+                { id: "convocados", label: "Convocados" },
+                ...(enLaCancha ? [{ id: "cancha", label: "Cancha", aviso: avisoCancha }] : []),
+              ],
             },
             OPCION_NOMBRES,
             OPCION_COLOR,

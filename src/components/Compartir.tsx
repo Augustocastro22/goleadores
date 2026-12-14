@@ -1,14 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import Button from "@/components/ui/Button";
 import { IconChevronRight, IconClose, IconDownload, IconShare } from "@/components/icons";
+import { COLOR_BASE } from "@/lib/compartir/temas";
 
-type Formato = "historia" | "cuadrado";
+export type Formato = "historia" | "publicacion" | "cuadrado";
 
-const FORMATOS: { id: Formato; label: string }[] = [
-  { id: "historia", label: "Historia" },
-  { id: "cuadrado", label: "Cuadrado" },
+const NOMBRE_FORMATO: Record<Formato, string> = { historia: "Historia", publicacion: "Publicación", cuadrado: "Cuadrado" };
+const PROPORCION: Record<Formato, string> = { historia: "aspect-[9/16]", publicacion: "aspect-[4/5]", cuadrado: "aspect-square" };
+
+/**
+ * Colores de camiseta para elegir de un toque (la paleta queda para los demás).
+ * El fondo sale oscuro de cualquier color y el texto se aclara si hace falta
+ * (ver crearTema): el blanco da un fondo negro con detalles blancos.
+ */
+const COLORES_EQUIPO: { hex: string; nombre: string }[] = [
+  { hex: COLOR_BASE, nombre: "Verde" },
+  { hex: "ef4444", nombre: "Rojo" },
+  { hex: "2563eb", nombre: "Azul" },
+  { hex: "38bdf8", nombre: "Celeste" },
+  { hex: "facc15", nombre: "Amarillo" },
+  { hex: "9f1239", nombre: "Bordó" },
+  { hex: "ffffff", nombre: "Blanco y negro" },
 ];
 
 export interface Imagen {
@@ -20,13 +35,15 @@ export interface Imagen {
   archivo: string;
   /** Otras maneras de ver lo mismo (podio o lista, apodos o nombres, el fondo...): se eligen en la hoja. */
   opciones?: OpcionImagen[];
+  /** Los tamaños que se ofrecen; el primero viene elegido. Por defecto, historia y cuadrado. */
+  formatos?: Formato[];
 }
 
 export interface OpcionImagen {
   /** El parámetro que se agrega a la ruta. */
   param: string;
   /** La primera es la que viene elegida (o la última que eligió en este celular, si `recordar`). */
-  items: { id: string; label: string }[];
+  items: { id: string; label: string; aviso?: AvisoOpcion }[];
   /** Acordarse de lo elegido para la próxima vez (el color y el diseño: cada grupo suele querer siempre el mismo). */
   recordar?: boolean;
   /**
@@ -41,10 +58,16 @@ export interface OpcionImagen {
   paletaInicial?: string;
 }
 
+/** Algo para saber cuando se elige esa opción (por ejemplo, que la cancha sale armada sola), con un link para arreglarlo. */
+export interface AvisoOpcion {
+  texto: string;
+  enlace?: { href: string; texto: string };
+}
+
 const esHex6 = (valor: string) => /^[0-9a-f]{6}$/i.test(valor);
 
 /** La paleta: un círculo con el color actual y un borde de arcoíris; abre el selector de color del celular. */
-function PuntoPaleta({ color, onElegir }: { color: string; onElegir: (hex: string) => void }) {
+function PuntoPaleta({ color, elegida, onElegir }: { color: string; elegida: boolean; onElegir: (hex: string) => void }) {
   const [pendiente, setPendiente] = useState<string | null>(null);
 
   // El selector avisa mientras se arrastra: se espera a que se quede quieto para no pedir una imagen por cada tono.
@@ -60,12 +83,17 @@ function PuntoPaleta({ color, onElegir }: { color: string; onElegir: (hex: strin
   const mostrado = pendiente ?? color;
   return (
     <label
-      title="Elegir el color del equipo"
-      className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full p-[3px] transition active:scale-95"
+      title="Otro color"
+      className={`relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full p-[3px] transition active:scale-95 ${
+        elegida ? "ring-2 ring-white ring-offset-2 ring-offset-surface" : ""
+      }`}
       style={{ background: "conic-gradient(#f87171, #fbbf24, #34d399, #38bdf8, #a78bfa, #f472b6, #f87171)" }}
     >
-      <span className="h-full w-full rounded-full border-2 border-surface" style={{ backgroundColor: `#${mostrado}` }} />
-      <span className="sr-only">Elegir el color del equipo</span>
+      <span
+        className="h-full w-full rounded-full border-2 border-surface"
+        style={{ backgroundColor: elegida || pendiente ? `#${mostrado}` : "#27272a" }}
+      />
+      <span className="sr-only">Elegir otro color</span>
       <input
         type="color"
         value={`#${mostrado}`}
@@ -98,20 +126,26 @@ function elegidasIniciales(opciones: OpcionImagen[] = []): Record<string, string
 }
 
 /**
- * La hoja de abajo para compartir una imagen: vista previa, formato
- * (historia o cuadrado) y "Compartir" (el menú del celular: WhatsApp,
+ * La hoja de abajo para compartir una imagen: vista previa, los colores y
+ * el fondo, el formato (historia, publicación o cuadrado) y "Compartir" (el menú del celular: WhatsApp,
  * historias...) o "Descargar". La imagen se pide apenas se abre, así al
  * tocar "Compartir" ya está lista: iOS solo deja abrir el menú si es justo
  * después del toque, sin esperar una descarga en el medio.
  */
-export function HojaCompartir({ ruta, titulo, archivo, opciones, onCerrar }: Imagen & { onCerrar: () => void }) {
-  const [formato, setFormato] = useState<Formato>("historia");
+export function HojaCompartir({
+  ruta,
+  titulo,
+  archivo,
+  opciones,
+  formatos = ["historia", "cuadrado"],
+  onCerrar,
+}: Imagen & { onCerrar: () => void }) {
+  const [formato, setFormato] = useState<Formato>(formatos[0]);
   const [elegidas, setElegidas] = useState(() => elegidasIniciales(opciones));
   // Qué imagen es (formato y opciones): la que está lista tiene que ser justo la que se pidió.
   const extra = (opciones ?? []).map((o) => `&${o.param}=${encodeURIComponent(elegidas[o.param])}`).join("");
   const clave = `${formato}${extra}`;
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
-  const [fondoAbierto, setFondoAbierto] = useState(false);
   // Una opción con una sola alternativa no se muestra: no hay nada que elegir.
   const conAlternativas = (opciones ?? []).filter((o) => o.items.length > 1);
   const paleta = (opciones ?? []).find((o) => o.modo === "paleta");
@@ -245,23 +279,68 @@ export function HojaCompartir({ ruta, titulo, archivo, opciones, onCerrar }: Ima
           </div>
         )}
 
-        {/* Lo que casi nunca cambia, plegado: el fondo (color y diseño), los ajustes y el formato (historia por defecto). */}
+        {/* Lo que conviene saber de lo elegido (por ejemplo, que falta guardar la formación). */}
+        {visibles.map((o) => {
+          const aviso = o.items.find((i) => i.id === elegidas[o.param])?.aviso;
+          return aviso ? (
+            <div key={o.param} className="entrada mt-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-100">
+              {aviso.texto}
+              {aviso.enlace && (
+                <Link href={aviso.enlace.href} className="ml-1 font-semibold whitespace-nowrap text-amber-300 underline underline-offset-2">
+                  {aviso.enlace.texto}
+                </Link>
+              )}
+            </div>
+          ) : null;
+        })}
+
+        {/* El color y el fondo, a la vista: cada grupo lo pone con los colores de su camiseta. */}
+        {paleta && (
+          <div className="mt-3">
+            <p className="mb-1.5 text-xs font-semibold text-zinc-400">Los colores de tu equipo</p>
+            <div className="flex items-center justify-between gap-1">
+              {COLORES_EQUIPO.map((c) => {
+                const elegido = elegidas[paleta.param].toLowerCase() === c.hex;
+                return (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() => elegir(paleta, c.hex)}
+                    title={c.nombre}
+                    aria-label={c.nombre}
+                    aria-pressed={elegido}
+                    className={`h-9 w-9 shrink-0 rounded-full border-2 border-white/15 transition active:scale-95 ${
+                      elegido ? "ring-2 ring-white ring-offset-2 ring-offset-surface" : ""
+                    }`}
+                    style={{
+                      background: c.hex === "ffffff" ? "linear-gradient(135deg, #ffffff 50%, #18181b 50%)" : `#${c.hex}`,
+                    }}
+                  />
+                );
+              })}
+              <PuntoPaleta
+                color={elegidas[paleta.param]}
+                elegida={!COLORES_EQUIPO.some((c) => c.hex === elegidas[paleta.param].toLowerCase())}
+                onElegir={(hex) => elegir(paleta, hex)}
+              />
+            </div>
+          </div>
+        )}
+        {chips && (
+          <div className="mt-3">
+            <p className="mb-1.5 text-xs font-semibold text-zinc-400">Fondo</p>
+            <Selector
+              items={chips.items}
+              actual={elegidas[chips.param]}
+              onChange={(id) => elegir(chips, id)}
+              columnas={chips.items.length > 4 ? 3 : undefined}
+            />
+          </div>
+        )}
+
+        {/* Lo que casi nunca cambia: los ajustes (plegados) y el formato. */}
         <div className="mt-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            {(paleta || chips) && (
-              <button
-                type="button"
-                onClick={() => setFondoAbierto((v) => !v)}
-                aria-expanded={fondoAbierto}
-                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 transition hover:text-white"
-              >
-                {paleta && (
-                  <span className="h-3 w-3 rounded-full border border-white/20" style={{ backgroundColor: `#${elegidas[paleta.param]}` }} />
-                )}
-                Fondo
-                <IconChevronRight className={`h-3.5 w-3.5 transition ${fondoAbierto ? "rotate-90" : ""}`} />
-              </button>
-            )}
             {enAjustes.length > 0 && (
               <button
                 type="button"
@@ -275,30 +354,20 @@ export function HojaCompartir({ ruta, titulo, archivo, opciones, onCerrar }: Ima
             )}
           </div>
           <div className="flex rounded-lg border border-border bg-white/5 p-0.5">
-            {FORMATOS.map((f) => (
+            {formatos.map((f) => (
               <button
-                key={f.id}
+                key={f}
                 type="button"
-                onClick={() => setFormato(f.id)}
+                onClick={() => setFormato(f)}
                 className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                  formato === f.id ? "bg-primary-500/15 text-primary-400" : "text-zinc-400 hover:text-white"
+                  formato === f ? "bg-primary-500/15 text-primary-400" : "text-zinc-400 hover:text-white"
                 }`}
               >
-                {f.label}
+                {NOMBRE_FORMATO[f]}
               </button>
             ))}
           </div>
         </div>
-        {fondoAbierto && (paleta || chips) && (
-          <div className="mt-2 flex items-center gap-2.5">
-            {paleta && <PuntoPaleta color={elegidas[paleta.param]} onElegir={(hex) => elegir(paleta, hex)} />}
-            {chips && (
-              <div className="flex-1">
-                <Selector items={chips.items} actual={elegidas[chips.param]} onChange={(id) => elegir(chips, id)} />
-              </div>
-            )}
-          </div>
-        )}
         {ajustesAbiertos && (
           <div className="mt-2 flex flex-col gap-2">
             {enAjustes.map((o) => (
@@ -374,9 +443,7 @@ function CargandoImagen({ formato }: { formato: Formato }) {
   return (
     <div
       role="status"
-      className={`esqueleto relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-border ${
-        formato === "historia" ? "aspect-[9/16] h-full" : "aspect-square h-full"
-      }`}
+      className={`esqueleto relative flex h-full flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-border ${PROPORCION[formato]}`}
     >
       <Pelotita className="h-9 w-9 text-zinc-700" />
       <p key={paso} className="entrada px-3 text-center text-xs font-medium text-zinc-300">
@@ -390,18 +457,20 @@ function CargandoImagen({ formato }: { formato: Formato }) {
   );
 }
 
-/** Dos o tres opciones en una fila, una elegida. */
+/** Dos o tres opciones en una fila (o en una grilla de `columnas`, si son muchas), una elegida. */
 function Selector<T extends string>({
   items,
   actual,
   onChange,
+  columnas,
 }: {
   items: { id: T; label: string; color?: string }[];
   actual: string;
   onChange: (id: T) => void;
+  columnas?: 3;
 }) {
   return (
-    <div className="flex rounded-xl border border-border bg-white/5 p-1">
+    <div className={`rounded-xl border border-border bg-white/5 p-1 ${columnas ? "grid grid-cols-3 gap-0.5" : "flex"}`}>
       {items.map((i) => (
         <button
           key={i.id}

@@ -2,24 +2,73 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { TEMA_BASE, type Tema } from "./temas";
+import { ajustarTexto } from "./medidas";
 
 /*
  * Imágenes para compartir (WhatsApp, historias, publicaciones): la tabla de
  * goleadores (en podio o en lista; los partidos están en imagen-partido.tsx).
- * Dos formatos: historia (vertical, 1080×1920) y cuadrado (1080×1080). Las
- * arma /api/compartir. En historia el contenido queda a 270 px de arriba y de
- * abajo: Instagram tapa ahí la barra del perfil y la de responder.
+ * Tres formatos: historia (vertical, 1080×1920), publicación (1080×1350, la
+ * de Instagram) y cuadrado (1080×1080). Las arma /api/compartir. En historia
+ * el contenido queda a 250 px de arriba y de abajo: Instagram tapa ahí la
+ * barra del perfil y la de responder. En publicación, lo importante queda
+ * centrado y lejos de los costados: el perfil la muestra recortada a 3:4.
  */
 
-export type Formato = "historia" | "cuadrado";
+export type Formato = "historia" | "publicacion" | "cuadrado";
 export type EstiloRanking = "podio" | "lista";
 /** Cómo se nombra a cada jugador: por apodo o con nombre y apellido. */
 export type NombresJugador = "apodos" | "completos";
 
 export const TAMANIOS: Record<Formato, { width: number; height: number }> = {
   historia: { width: 1080, height: 1920 },
+  publicacion: { width: 1080, height: 1350 },
   cuadrado: { width: 1080, height: 1080 },
 };
+
+/** Lo que llega en la URL; si no es uno de los tres, historia. */
+export function leerFormato(valor: string | null): Formato {
+  return valor === "cuadrado" || valor === "publicacion" ? valor : "historia";
+}
+
+/**
+ * Las medidas fijas del afiche en cada formato (márgenes, encabezado y pie),
+ * para saber de antemano cuánto lugar queda para el contenido.
+ */
+export const MEDIDAS_LIENZO: Record<
+  Formato,
+  {
+    arriba: number;
+    abajo: number;
+    costado: number;
+    escudo: number;
+    trasEscudo: number;
+    grupo: number;
+    titulo: number;
+    trasTitulo: number;
+    antesContenido: number;
+    despuesContenido: number;
+    pie: number;
+  }
+> = {
+  historia: { arriba: 250, abajo: 250, costado: 72, escudo: 88, trasEscudo: 14, grupo: 30, titulo: 100, trasTitulo: 18, antesContenido: 28, despuesContenido: 24, pie: 34 },
+  publicacion: { arriba: 56, abajo: 44, costado: 84, escudo: 72, trasEscudo: 10, grupo: 26, titulo: 80, trasTitulo: 14, antesContenido: 22, despuesContenido: 16, pie: 30 },
+  cuadrado: { arriba: 48, abajo: 40, costado: 80, escudo: 62, trasEscudo: 8, grupo: 24, titulo: 70, trasTitulo: 12, antesContenido: 16, despuesContenido: 12, pie: 28 },
+};
+
+const ALTO_BARRA = 6;
+const alto = (tam: number) => Math.round(tam * 1.25);
+
+/** El lugar que queda para el contenido (entre el título y "goleadores.ar"). */
+export function areaContenido(formato: Formato, conEscudo: boolean): { ancho: number; alto: number } {
+  const m = MEDIDAS_LIENZO[formato];
+  const { width, height } = TAMANIOS[formato];
+  const encabezado =
+    (conEscudo ? m.escudo + m.trasEscudo : 0) + alto(m.grupo) + m.titulo + m.trasTitulo + ALTO_BARRA;
+  return {
+    ancho: width - m.costado * 2,
+    alto: height - m.arriba - m.abajo - encabezado - m.antesContenido - m.despuesContenido - alto(m.pie),
+  };
+}
 
 export const GRIS = "#a1a1aa";
 export const GRIS_OSCURO = "#52525b";
@@ -106,7 +155,8 @@ export function Foto({ src, apodo, size, acento }: { src: string | null; apodo: 
 
 /**
  * El afiche: el fondo del tema, escudo y nombre del grupo arriba, el título
- * grande, el contenido al medio y "goleadores.ar" abajo.
+ * grande, el contenido al medio y "goleadores.ar" abajo. Todo con alturas
+ * fijas (ver MEDIDAS_LIENZO), para que el contenido sepa cuánto lugar tiene.
  */
 export async function Lienzo({
   formato,
@@ -120,8 +170,12 @@ export async function Lienzo({
   children: React.ReactNode;
 }) {
   const escudo = await comoDataUrl(encabezado.grupoLogoUrl);
-  const historia = formato === "historia";
+  const m = MEDIDAS_LIENZO[formato];
   const { width, height } = TAMANIOS[formato];
+  const ancho = width - m.costado * 2;
+  // El nombre del grupo y el título siempre en una línea: si son largos, más chicos.
+  const grupo = ajustarTexto(encabezado.grupoNombre, { ancho, max: m.grupo, min: Math.round(m.grupo * 0.6), espaciado: 6 });
+  const titulo = ajustarTexto(encabezado.titulo, { ancho, max: m.titulo, min: Math.round(m.titulo * 0.5), espaciado: 1 });
   return (
     <div
       style={{
@@ -134,50 +188,58 @@ export async function Lienzo({
         fontFamily: "Anton",
         background: tema.fondo,
         color: "white",
-        padding: historia ? "270px 70px 270px" : "64px 72px 56px",
+        padding: `${m.arriba}px ${m.costado}px ${m.abajo}px`,
       }}
     >
-      {tema.decoracion(width, height)}
+      {tema.decoracion(width, height, { grupo: encabezado.grupoNombre })}
 
       {escudo && (
         // eslint-disable-next-line @next/next/no-img-element -- ImageResponse no usa next/image
-        <img src={escudo} width={historia ? 110 : 90} height={historia ? 110 : 90} alt="" style={{ borderRadius: 28 }} />
+        <img
+          src={escudo}
+          width={m.escudo}
+          height={m.escudo}
+          alt=""
+          style={{ borderRadius: m.escudo * 0.26, marginBottom: m.trasEscudo, objectFit: "cover" }}
+        />
       )}
       <div
         style={{
           display: "flex",
-          marginTop: escudo ? (historia ? 24 : 12) : 0,
-          fontSize: historia ? 34 : 26,
+          alignItems: "center",
+          height: alto(m.grupo),
+          fontSize: grupo.tam,
           letterSpacing: 6,
           color: GRIS,
           textTransform: "uppercase",
-          textAlign: "center",
+          whiteSpace: "nowrap",
         }}
       >
-        {encabezado.grupoNombre}
+        {grupo.lineas[0]}
       </div>
       <div
         style={{
           display: "flex",
-          marginTop: historia ? 14 : 8,
-          fontSize: historia ? 104 : 78,
+          alignItems: "center",
+          height: m.titulo,
+          fontSize: titulo.tam,
           letterSpacing: 1,
           color: encabezado.color,
           textTransform: "uppercase",
-          textAlign: "center",
           lineHeight: 1,
+          whiteSpace: "nowrap",
         }}
       >
-        {encabezado.titulo}
+        {titulo.lineas[0]}
       </div>
       <div
         style={{
           display: "flex",
-          width: historia ? 220 : 150,
-          height: 6,
-          borderRadius: 6,
+          width: Math.round(m.titulo * 2),
+          height: ALTO_BARRA,
+          borderRadius: ALTO_BARRA,
           background: encabezado.color,
-          marginTop: historia ? 26 : 16,
+          marginTop: m.trasTitulo,
         }}
       />
 
@@ -188,14 +250,16 @@ export async function Lienzo({
           flex: 1,
           width: "100%",
           justifyContent: "center",
-          marginTop: historia ? 30 : 14,
-          marginBottom: historia ? 30 : 10,
+          marginTop: m.antesContenido,
+          marginBottom: m.despuesContenido,
         }}
       >
         {children}
       </div>
 
-      <div style={{ display: "flex", fontSize: historia ? 34 : 28, color: tema.acento }}>goleadores.ar</div>
+      <div style={{ display: "flex", alignItems: "center", height: alto(m.pie), fontSize: m.pie, color: tema.acento }}>
+        goleadores.ar
+      </div>
     </div>
   );
 }
