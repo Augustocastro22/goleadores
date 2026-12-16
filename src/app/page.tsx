@@ -1,47 +1,54 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { buttonClass } from "@/components/ui/Button";
+import EquipoDisponibilidad from "@/app/disponibilidad/EquipoDisponibilidad";
+import DesafioCard from "@/app/partidos/desafios/DesafioCard";
+import EjemplosAvisos from "@/components/avisos/EjemplosAvisos";
+import CartaJugador from "@/components/carta/CartaJugador";
+import RadarAtributos from "@/components/carta/RadarAtributos";
+import { IconGoal } from "@/components/icons";
+import Insignias from "@/components/Insignias";
+import {
+  agenda,
+  CANCHA,
+  CARTAS,
+  CONVOCADOS,
+  desafio,
+  fechasDemo,
+  GOLES,
+  GRUPO,
+  INSIGNIAS,
+  J,
+  PODIO,
+  portada,
+  RIVAL,
+  SOBRE,
+} from "@/components/landing/datos";
+import { CanchaDosEquipos, MediaCancha, Muestra, PASTO, TITULO } from "@/components/landing/piezas";
+import Marcador from "@/components/Marcador";
+import HeroProximoPartido from "@/components/partido/HeroProximoPartido";
+import Podio from "@/components/Podio";
+import { anton } from "@/components/resumen/fuentes";
+import SobreResultado from "@/components/sobres/SobreResultado";
+import Avatar from "@/components/ui/Avatar";
+import Card from "@/components/ui/Card";
 import { INSTAGRAM_URL } from "@/lib/redes";
 
 /*
  * Landing: lo que ve en goleadores.ar quien todavía no tiene cuenta (con
  * sesión, el proxy manda directo a /partidos; ver src/lib/supabase/middleware.ts).
- * Las capturas de public/landing salen del grupo de prueba.
+ * No usa capturas: muestra los componentes de la app con los datos de ejemplo
+ * de components/landing/datos.ts, así cuando cambia la app cambia esto también.
+ * Las únicas imágenes fijas son las de compartir (public/landing/compartir-*).
  */
+
+const DESCRIPCION =
+  "Convocá, armá los equipos, cargá los goles, voten al MVP y seguí los números de cada jugador. Gratis y sin descargar nada.";
 
 export const metadata: Metadata = {
   title: "Goleadores · La app para organizar tu equipo o grupo de fútbol",
+  description: DESCRIPCION,
 };
-
-const FUNCIONES = [
-  {
-    imagen: "convocatoria",
-    titulo: "¿Quién juega?",
-    texto:
-      "Armás el partido y a cada uno le llega un aviso para confirmar con un toque. Ves al instante quiénes van, quiénes no y quiénes faltan responder.",
-  },
-  {
-    imagen: "goles",
-    titulo: "Goles y resultados",
-    texto: "Cargás quién hizo cada gol, partido por partido, contra quien sea y en la cancha que sea.",
-  },
-  {
-    imagen: "mvp",
-    titulo: "El MVP de cada partido",
-    texto: "Después del partido votan los que jugaron, y se arma el ranking del grupo.",
-  },
-  {
-    imagen: "stats",
-    titulo: "Las stats de cada jugador",
-    texto: "Goles, partidos, MVP, logros y rachas: cada uno tiene su perfil.",
-  },
-  {
-    imagen: "desafios",
-    titulo: "Desafíos entre grupos",
-    texto: "Desafiá a otro grupo que use Goleadores. El resultado lo acuerdan los dos y queda el récord.",
-  },
-];
 
 const PASOS = [
   "Creás tu cuenta y tu grupo, con su nombre y su escudo.",
@@ -49,108 +56,296 @@ const PASOS = [
   "Cargás el primer partido y listo.",
 ];
 
-/** Una captura de la app dentro de un celular, que se desvanece abajo. */
-function Celular({ imagen, prioridad = false }: { imagen: string; prioridad?: boolean }) {
+const COMPARTIR = [
+  { imagen: "convocados", alt: "Imagen con los ocho convocados, el día, la hora y la cancha" },
+  { imagen: "resultado", alt: "Imagen del resultado: Martes FC 5, Los Leones 3, con los goleadores y el MVP" },
+  { imagen: "cancha", alt: "Imagen con la formación del equipo en la cancha" },
+];
+
+const CONTENEDOR = "mx-auto w-full max-w-[1240px] px-5 sm:px-8";
+const BOTON =
+  "inline-flex items-center justify-center rounded-xl font-bold transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+
+function BotonCrear({ className = "" }: { className?: string }) {
   return (
-    <div className="relative mx-auto w-full max-w-[260px] rounded-[2.2rem] bg-black p-2 shadow-2xl shadow-black/60 ring-1 ring-white/15">
-      <Image
-        src={`/landing/${imagen}.webp`}
-        alt=""
-        width={780}
-        height={1200}
-        priority={prioridad}
-        sizes="260px"
-        className="rounded-[1.8rem]"
-      />
-      <div className="pointer-events-none absolute inset-x-2 bottom-2 h-24 rounded-b-[1.8rem] bg-gradient-to-t from-background to-transparent" />
+    <Link href="/signup" className={`${BOTON} bg-white px-6 py-4 text-base text-black hover:bg-zinc-200 sm:text-lg ${className}`}>
+      Armá tu grupo o sumate a uno
+    </Link>
+  );
+}
+
+/** El título grande de cada parte, con su bajada. */
+function Encabezado({ titulo, children, className = "" }: { titulo: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <h2 className={`${TITULO} text-5xl leading-[1.12] text-balance text-white sm:text-6xl lg:text-7xl`}>{titulo}</h2>
+      <p className="mt-4 max-w-md text-lg leading-relaxed text-zinc-400">{children}</p>
     </div>
   );
 }
 
-function BotonesEntrar() {
+/** Una función: qué es, en dos líneas, y abajo cómo se ve en la app. */
+function Funcion({ titulo, texto, children }: { titulo: string; texto: string; children?: React.ReactNode }) {
   return (
-    <div className="flex w-full max-w-sm flex-col gap-2">
-      <Link href="/signup" className={buttonClass("primary", "md", "w-full py-3 text-base")}>
-        Armá tu grupo o sumate a uno
-      </Link>
-      <Link href="/login" className={buttonClass("ghost", "md", "w-full")}>
-        Ya tengo cuenta
-      </Link>
+    <div className="min-w-0">
+      <h3 className="text-xl font-bold tracking-tight text-white">{titulo}</h3>
+      <p className="mt-1.5 leading-relaxed text-zinc-400">{texto}</p>
+      {children && <div className="mt-5">{children}</div>}
     </div>
   );
 }
 
 export default function Landing() {
-  return (
-    <div className="flex flex-col items-center gap-20 pb-6">
-      {/* Arriba de todo: qué es, gratis y el botón. */}
-      <section className="flex flex-col items-center gap-6 text-center">
-        <div className="flex items-center gap-2.5">
-          <Image src="/icons/icon-192.png" alt="" width={40} height={40} className="rounded-xl" priority />
-          <span className="text-xl font-extrabold tracking-tight text-white">Goleadores</span>
-        </div>
-        <h1 className="max-w-xl text-4xl leading-[1.05] font-extrabold tracking-tight text-white sm:text-5xl">
-          La app para organizar tu <span className="text-primary-400">equipo o grupo de fútbol</span>
-        </h1>
-        <p className="max-w-md text-lg text-zinc-400">
-          Convocatoria, goles, MVP y estadísticas de cada jugador.{" "}
-          <span className="font-semibold text-zinc-200">Gratis y sin descargar nada.</span>
-        </p>
-        <BotonesEntrar />
-        <p className="text-sm text-zinc-500">Fútbol 5, 7, 8, 9 u 11 · Entre amigos o contra otros equipos</p>
-        <div className="mt-4 w-full">
-          <Celular imagen="partidos" prioridad />
-        </div>
-      </section>
+  const f = fechasDemo();
+  const { jugadores, bloqueos } = agenda(f);
+  const diaCorto = `${Number(f.proximo.slice(8, 10))} ${f.proximoLargo.split(" de ")[1].slice(0, 3).toUpperCase()}`;
 
-      {/* Qué hace, una función por bloque. */}
-      <section className="flex w-full flex-col gap-16">
-        {FUNCIONES.map((f, i) => (
-          <div
-            key={f.imagen}
-            className={`flex flex-col items-center gap-6 sm:flex-row sm:gap-10 ${i % 2 ? "sm:flex-row-reverse" : ""}`}
-          >
-            <div className="flex-1 text-center sm:text-left">
-              <h2 className="text-2xl font-extrabold tracking-tight text-white">{f.titulo}</h2>
-              <p className="mt-2 text-base text-zinc-400">{f.texto}</p>
-            </div>
-            <div className="w-full flex-1">
-              <Celular imagen={f.imagen} />
+  return (
+    <div data-ancho-completo className={`${anton.variable} overflow-x-clip`}>
+      {/* Portada: la cancha. */}
+      <header className="relative pb-12 lg:pb-16" style={{ background: PASTO }}>
+        <div className={`${CONTENEDOR} flex items-center justify-between gap-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5`}>
+          <span className="flex items-center gap-2.5">
+            <Image src="/icons/icon-192.png" alt="" width={40} height={40} className="rounded-xl" loading="eager" />
+            <span className="text-xl font-extrabold tracking-tight text-white">Goleadores</span>
+          </span>
+          <Link href="/login" className={`${BOTON} border border-white/50 px-4 py-2 text-sm text-white hover:bg-white/10`}>
+            Ya tengo cuenta
+          </Link>
+        </div>
+
+        <div className={`${CONTENEDOR} grid items-center gap-12 pt-8 lg:grid-cols-[1fr_1.02fr] lg:gap-14 lg:pt-6`}>
+          <div>
+            <h1 className={`${TITULO} text-[clamp(3.1rem,14.5vw,5rem)] leading-[1.14] text-white lg:text-[clamp(4rem,6.1vw,5.6rem)]`}>
+              La app para organizar tu equipo o grupo de fútbol
+            </h1>
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-white sm:text-xl">
+              Convocatoria, equipos, goles, MVP y los números de cada jugador. Gratis y sin descargar nada.
+            </p>
+            <BotonCrear className="mt-7 w-full sm:w-auto" />
+            <p className="mt-4 text-sm text-white/90">Fútbol 5, 7, 8, 9 u 11, entre amigos o contra otros equipos.</p>
+          </div>
+          <MediaCancha />
+        </div>
+      </header>
+
+        {/* Antes del partido */}
+        <section className={`${CONTENEDOR} grid gap-12 py-20 lg:grid-cols-12 lg:gap-10 lg:py-32`}>
+          <Encabezado titulo="Antes del partido" className="lg:sticky lg:top-12 lg:col-span-4 lg:self-start">
+            Elegís el día, convocás y te olvidás de andar contando quién va.
+          </Encabezado>
+          <div className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:col-span-8">
+            <Funcion
+              titulo="¿Quién juega?"
+              texto="Cada uno confirma con un toque. Ves quiénes van, quiénes no y quiénes faltan responder."
+            >
+              <Muestra>
+                <HeroProximoPartido
+                  href="/signup"
+                  titulo={`vs ${RIVAL}`}
+                  fecha={f.proximo}
+                  hora="21:00"
+                  diaTexto={f.proximoCorto}
+                  lugar={CANCHA}
+                  convocados={CONVOCADOS}
+                  miId={J.mati.id}
+                  conConfirmacion
+                  esHoy={false}
+                />
+              </Muestra>
+            </Funcion>
+            <Funcion
+              titulo="Les llega el aviso al celular"
+              texto="Cuando los convocás, cuando están los equipos y cuando hay que votar. Al que no contestó se le recuerda."
+            >
+              <Muestra>
+                <EjemplosAvisos dia={f.proximoLargo} diaCorto={diaCorto} />
+              </Muestra>
+            </Funcion>
+            <Funcion
+              titulo="Equipos parejos"
+              texto="Si juegan entre ustedes, la app reparte los equipos según el historial de cada uno. También al azar o a mano."
+            >
+              <Muestra>
+                <CanchaDosEquipos />
+              </Muestra>
+            </Funcion>
+            <Funcion
+              titulo="¿Qué día pueden todos?"
+              texto="Cada uno marca cuándo puede y la agenda muestra los horarios en los que se juntan más."
+            >
+              <Muestra className="max-h-[30rem] overflow-hidden [mask-image:linear-gradient(#000_78%,transparent)]">
+                <EquipoDisponibilidad
+                  jugadores={jugadores}
+                  bloqueos={bloqueos}
+                  hoy={f.lunes}
+                  horaActual={0}
+                  yoId={J.mati.id}
+                  esAdmin={false}
+                />
+              </Muestra>
+            </Funcion>
+          </div>
+        </section>
+
+        {/* Después */}
+        <section className="border-y border-border bg-surface/60">
+          <div className={`${CONTENEDOR} py-20 lg:py-32`}>
+            <Encabezado titulo="Termina el partido">Se cargan los goles y se abre la votación para los que jugaron.</Encabezado>
+            <div className="mt-12 grid gap-x-10 gap-y-14 lg:mt-16 lg:grid-cols-[1.35fr_1fr]">
+              <Funcion
+                titulo="Goles y resultado"
+                texto="Quién hizo cada gol, partido por partido. Si falta uno, el jugador lo sugiere y el admin lo acepta."
+              >
+                <Muestra>
+                  <Card className="p-5 sm:p-8">
+                    <div className="flex justify-between gap-3 text-xs text-zinc-400 sm:text-sm">
+                      <span>{f.ultimoLargo}</span>
+                      <span>{CANCHA}</span>
+                    </div>
+                    <Marcador golesNosotros={5} golesRival={3} rival={RIVAL} nosotros={GRUPO.nombre} className="my-7 sm:my-10 sm:[zoom:1.25]" />
+                    <ul className="divide-y divide-border border-t border-border">
+                      {GOLES.map(({ jugador: j, goles }) => (
+                        <li key={j.id} className="flex items-center gap-3 py-3">
+                          <Avatar src={j.fotoUrl} alt="" size={36} />
+                          <span className="min-w-0 flex-1 truncate font-medium text-white">
+                            {j.nombre} {j.apellido} <span className="text-zinc-500 max-sm:hidden">({j.apodo})</span>
+                          </span>
+                          <span className="flex items-center gap-0.5 text-primary-400">
+                            {Array.from({ length: goles }, (_, i) => (
+                              <IconGoal key={i} className="h-4 w-4" />
+                            ))}
+                          </span>
+                          <span className="w-5 text-right text-lg font-bold tabular-nums text-white">{goles}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                </Muestra>
+              </Funcion>
+              <div className="flex flex-col gap-10">
+                <Funcion
+                  titulo="El MVP sale de un sobre"
+                  texto="Votan los que jugaron y el resultado llega cerrado. Este se puede abrir: probalo."
+                >
+                  <SobreResultado {...SOBRE} portada={portada(f)} />
+                </Funcion>
+                <Funcion
+                  titulo="Encuestas"
+                  texto="¿Asado después? ¿Cambiamos de cancha? Se pregunta en la app y cada uno vota una opción o varias."
+                />
+              </div>
             </div>
           </div>
-        ))}
+        </section>
+
+        {/* Los números */}
+        <section className="py-20 lg:py-32">
+          <div className={CONTENEDOR}>
+            <Encabezado titulo="Cada partido suma">
+              Con lo que juega, cada uno tiene su carta del 45 al 95: goles, puntos, presencia, veces MVP y racha.
+            </Encabezado>
+          </div>
+          {/* El deslizable va afuera de la muestra: adentro (inert) no se podría arrastrar con el dedo. */}
+          <div className="no-scrollbar mt-12 overflow-x-auto lg:mt-16">
+            <Muestra className="mx-auto flex w-max gap-4 px-5 sm:px-8 lg:w-full lg:max-w-[1240px] lg:gap-6">
+              {CARTAS.map(({ jugador: j, carta }) => (
+                <CartaJugador
+                  key={j.id}
+                  carta={carta}
+                  apodo={j.apodo}
+                  fotoUrl={j.fotoUrl}
+                  pie={GRUPO.nombre}
+                  className="w-[190px] shrink-0 lg:w-auto lg:flex-1"
+                />
+              ))}
+            </Muestra>
+          </div>
+          <div className={`${CONTENEDOR} mt-16 grid gap-x-10 gap-y-14 md:grid-cols-2 lg:mt-24 lg:grid-cols-3`}>
+            <Funcion titulo="Tabla de goleadores" texto="Y la de los más votados MVP, con todos los partidos del grupo.">
+              <Muestra>
+                <Card className="overflow-hidden pt-2">
+                  <Podio puestos={PODIO} unidad="goles" />
+                </Card>
+              </Muestra>
+            </Funcion>
+            <Funcion titulo="En qué es bueno cada uno" texto="El radar del perfil muestra si es goleador, si no falta nunca o si lo votan siempre.">
+              <Muestra>
+                <Card className="p-4">
+                  <RadarAtributos carta={CARTAS[0].carta} />
+                </Card>
+              </Muestra>
+            </Funcion>
+            <Funcion titulo="Logros para desbloquear" texto="Rachas, hat-tricks y presencia: cada perfil junta los suyos.">
+              <Muestra>
+                <Insignias jugadorId="landing" insignias={INSIGNIAS} />
+              </Muestra>
+            </Funcion>
+          </div>
+        </section>
+
+        {/* Contra otros grupos */}
+        <section className="border-y border-border bg-surface/60">
+          <div className={`${CONTENEDOR} grid items-center gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28`}>
+            <Encabezado titulo="Desafíen a otro grupo">
+              Si el otro grupo también usa Goleadores, le mandan el desafío. El resultado lo acuerdan los dos y queda el historial.
+            </Encabezado>
+            <Muestra className="sm:[zoom:1.25]">
+              <DesafioCard desafio={desafio(f)} hoy={f.hoy} esAdmin={false} grupoId="landing" miGrupo={GRUPO} />
+            </Muestra>
+          </div>
+        </section>
+
+        {/* Compartir */}
+        <section className="py-20 lg:py-32">
+          <div className={CONTENEDOR}>
+            <Encabezado titulo="Listo para mandar al grupo">
+              Los convocados, la formación y el resultado salen como imagen, con el color y el fondo que elijan.
+            </Encabezado>
+          </div>
+          <div className="no-scrollbar mt-12 snap-x overflow-x-auto scroll-px-5 lg:mt-16">
+            <div className="mx-auto flex w-max gap-4 px-5 sm:px-8 lg:grid lg:w-full lg:max-w-[1240px] lg:grid-cols-3 lg:gap-8">
+              {COMPARTIR.map(({ imagen, alt }) => (
+                <Image
+                  key={imagen}
+                  src={`/landing/compartir-${imagen}.webp`}
+                  alt={alt}
+                  width={720}
+                  height={900}
+                  sizes="(min-width: 1024px) 380px, 270px"
+                  className="w-[270px] snap-start rounded-2xl ring-1 ring-white/10 lg:w-full"
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+
+      {/* Cómo empezar y cierre: otra vez la cancha. */}
+      <section style={{ background: PASTO }}>
+        <div className={`${CONTENEDOR} grid gap-12 py-20 lg:grid-cols-2 lg:gap-20 lg:py-28`}>
+          <div>
+            <h2 className={`${TITULO} text-5xl leading-[1.12] text-balance text-white sm:text-6xl lg:text-7xl`}>Empezá en un minuto</h2>
+            <BotonCrear className="mt-8 w-full sm:w-auto" />
+          </div>
+          <ol className="flex flex-col divide-y divide-white/25 border-y border-white/25">
+            {PASOS.map((paso, i) => (
+              <li key={paso} className="flex items-center gap-5 py-5">
+                <span className={`${TITULO} w-8 shrink-0 text-4xl leading-none text-white`}>{i + 1}</span>
+                <span className="text-lg text-white">{paso}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
-      {/* Cómo empezar */}
-      <section className="w-full max-w-md">
-        <h2 className="mb-5 text-center text-2xl font-extrabold tracking-tight text-white">Empezá en un minuto</h2>
-        <ol className="flex flex-col gap-3">
-          {PASOS.map((paso, i) => (
-            <li key={paso} className="flex items-center gap-4 rounded-2xl border border-border bg-surface px-4 py-3.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-500/15 font-bold text-primary-400">
-                {i + 1}
-              </span>
-              <span className="text-zinc-200">{paso}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Cierre */}
-      <section className="flex w-full flex-col items-center gap-5 rounded-3xl border border-primary-500/20 bg-primary-500/5 px-6 py-10 text-center">
-        <h2 className="text-3xl font-extrabold tracking-tight text-white">Armá tu grupo gratis</h2>
-        <p className="max-w-sm text-zinc-400">Sumá a todo el equipo con un link y empezá a llevar los números de cada partido.</p>
-        <BotonesEntrar />
-      </section>
-
-      <footer className="flex gap-4 text-xs text-zinc-600">
-        <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="hover:text-zinc-400">
+      <footer className={`${CONTENEDOR} flex flex-wrap gap-x-6 gap-y-2 py-8 text-sm text-zinc-400`}>
+        <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white">
           Instagram
         </a>
-        <Link href="/privacidad" className="hover:text-zinc-400">
+        <Link href="/privacidad" className="hover:text-white">
           Política de privacidad
         </Link>
-        <Link href="/contacto" className="hover:text-zinc-400">
+        <Link href="/contacto" className="hover:text-white">
           Contacto
         </Link>
       </footer>

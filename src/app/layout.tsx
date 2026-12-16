@@ -58,7 +58,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <RegisterServiceWorker />
         <PullToRefresh />
         <NavBar />
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 md:pb-10">
+        {/* La landing (data-ancho-completo) va de lado a lado y pone sus propios márgenes. */}
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 has-[[data-ancho-completo]]:max-w-none has-[[data-ancho-completo]]:p-0 md:pb-10">
           <TransicionPantalla>{children}</TransicionPantalla>
         </main>
       </body>

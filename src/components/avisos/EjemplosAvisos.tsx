@@ -3,22 +3,29 @@
  * Son los textos que manda la app de verdad (ver avisoConvocatoria y los avisos de equipos y votación
  * en lib/actions/partidos.ts), con datos de un partido inventado. Si cambian allá, cambiarlos acá.
  */
-const EJEMPLOS = [
+const ejemplos = (dia: string, diaCorto: string) => [
   {
     titulo: "Nuevo partido",
-    texto: "16 de diciembre a las 21:00 vs Los Leones en Once Unidos. Estás convocado: confirmá si jugás.",
+    texto: `${dia} a las 21:00 vs Los Leones en Once Unidos. Estás convocado: confirmá si jugás.`,
   },
-  { titulo: "Ya están los equipos", texto: "Blancos vs Negros del 16 DIC a las 21:00: jugás en Blancos." },
+  { titulo: "Ya están los equipos", texto: `Blancos vs Negros del ${diaCorto} a las 21:00: jugás en Blancos.` },
   {
     titulo: "¡Se abrió la votación!",
     texto: "Martes FC 5 – 3 Los Leones. Votá Mejor Jugador del partido: tenés 48 horas.",
   },
 ];
 
-export default function EjemplosAvisos() {
+export default function EjemplosAvisos({
+  dia = "16 de diciembre",
+  diaCorto = "16 DIC",
+}: {
+  /** El día del partido inventado, como lo escriben los avisos. */
+  dia?: string;
+  diaCorto?: string;
+}) {
   return (
     <ul className="flex flex-col gap-2" aria-label="Ejemplos de avisos">
-      {EJEMPLOS.map((e, i) => (
+      {ejemplos(dia, diaCorto).map((e, i) => (
         <li
           key={e.titulo}
           className="entrada flex items-start gap-2.5 rounded-2xl bg-zinc-800/70 px-3 py-2.5 ring-1 ring-white/5"
