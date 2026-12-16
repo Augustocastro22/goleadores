@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { IconChevronRight } from "@/components/icons";
 import Card from "@/components/ui/Card";
 import type { Metricas } from "@/lib/metricas";
 import { ETIQUETA_PLATAFORMA, type PlataformaAviso } from "@/lib/push/avisos-metricas";
@@ -82,6 +84,18 @@ export default function MetricasVista({ m }: { m: Metricas }) {
           </Card>
         ))}
       </div>
+
+      <Link
+        href="/metricas/grupos"
+        transitionTypes={["adelante"]}
+        className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface/80 px-5 py-4 transition hover:border-border-strong hover:bg-surface-2/80"
+      >
+        <span>
+          <span className="block text-sm font-semibold text-white">Ver los grupos por dentro</span>
+          <span className="text-xs text-zinc-500">Partidos, goleadores, MVP y Peor de cada uno, sin ser miembro</span>
+        </span>
+        <IconChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+      </Link>
 
       <Titulo detalle="vs semana pasada completa">Esta semana</Titulo>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import Card from "@/components/ui/Card";
 import { IconBell } from "@/components/icons";
 
@@ -40,7 +41,7 @@ export interface GrupoMovimiento {
   nuevosMiembros: number;
 }
 
-const porNombre = (a: { nombre: string }, b: { nombre: string }) => a.nombre.localeCompare(b.nombre, "es");
+export const porNombre = (a: { nombre: string }, b: { nombre: string }) => a.nombre.localeCompare(b.nombre, "es");
 
 /** Sin mayúsculas ni tildes, para buscar "jose" y encontrar "José". */
 function normalizar(texto: string): string {
@@ -50,12 +51,12 @@ function normalizar(texto: string): string {
     .toLowerCase();
 }
 
-function coincide(busqueda: string, ...textos: string[]): boolean {
+export function coincide(busqueda: string, ...textos: string[]): boolean {
   const b = normalizar(busqueda.trim());
   return !b || textos.some((t) => normalizar(t).includes(b));
 }
 
-function Buscador({ valor, onCambiar, placeholder }: { valor: string; onCambiar: (v: string) => void; placeholder: string }) {
+export function Buscador({ valor, onCambiar, placeholder }: { valor: string; onCambiar: (v: string) => void; placeholder: string }) {
   return (
     <input
       type="search"
@@ -97,7 +98,7 @@ function Chips<T extends string>({
   );
 }
 
-function Orden<T extends string>({
+export function Orden<T extends string>({
   opciones,
   actual,
   onCambiar,
@@ -124,7 +125,7 @@ function Orden<T extends string>({
   );
 }
 
-function Controles({ children }: { children: React.ReactNode }) {
+export function Controles({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-col gap-2 border-b border-border/60 px-4 py-3">{children}</div>;
 }
 
@@ -392,7 +393,11 @@ export function TablaGrupos({ grupos }: { grupos: GrupoMovimiento[] }) {
             <tbody className="text-zinc-300">
               {visibles.map((g) => (
                 <tr key={g.id} className="border-b border-border/50 last:border-0">
-                  <td className="max-w-[9rem] truncate px-3 py-1.5 text-white">{g.nombre}</td>
+                  <td className="max-w-[9rem] truncate px-3 py-1.5 text-white">
+                    <Link href={`/metricas/grupos/${g.id}`} transitionTypes={["adelante"]} className="hover:text-primary-400">
+                      {g.nombre}
+                    </Link>
+                  </td>
                   {COLUMNAS_GRUPO.map(({ clave }) => (
                     <td
                       key={clave}

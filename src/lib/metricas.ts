@@ -63,7 +63,7 @@ export function activosPorSemana(visitas: { jugador_id: string; dia: string }[],
 }
 
 /** Trae todas las filas (la API corta en 1000 por pedido). */
-async function todas<T>(
+export async function todas<T>(
   armar: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 ): Promise<{ data: T[]; error: string | null }> {
   const filas: T[] = [];
