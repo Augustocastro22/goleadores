@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { quitarLogoGrupo, subirLogoGrupo } from "@/lib/actions/admin";
-import { resizeAndCompressImage } from "@/lib/image";
 import GrupoLogo from "@/components/ui/GrupoLogo";
 import Button from "@/components/ui/Button";
+import RecortarFoto from "@/components/ui/RecortarFoto";
 
 export default function LogoUploader({
   grupoId,
@@ -18,31 +18,42 @@ export default function LogoUploader({
   const [logo, setLogo] = useState(logoInicial);
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elegida, setElegida] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+  // Primero se encuadra; recién al confirmar se sube.
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      setError("La imagen no puede superar los 10 MB.");
+    if (file.size > 25 * 1024 * 1024) {
+      setError("La imagen no puede superar los 25 MB.");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
+    setError(null);
+    setElegida(file);
+  }
 
+  function cerrarEncuadre() {
+    setElegida(null);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  async function subir(recortada: File) {
+    cerrarEncuadre();
     setSubiendo(true);
     setError(null);
     try {
-      const comprimida = await resizeAndCompressImage(file, 256, 0.9, "png");
       const formData = new FormData();
-      formData.set("file", comprimida);
+      formData.set("file", recortada);
       formData.set("grupo_id", grupoId);
       const result = await subirLogoGrupo(formData);
       if (result.error) setError(result.error);
       else if (result.logo_url) setLogo(result.logo_url);
     } catch {
-      setError("No se pudo procesar la imagen.");
+      setError("No se pudo subir la imagen.");
     } finally {
       setSubiendo(false);
-      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
@@ -75,10 +86,18 @@ export default function LogoUploader({
             </Button>
           )}
         </div>
-        <p className="text-xs text-zinc-500">PNG con fondo transparente queda mejor.</p>
+        <p className="text-xs text-zinc-500">Al elegirla la podés encuadrar. PNG con fondo transparente queda mejor.</p>
         {error && <p className="text-xs text-danger-400">{error}</p>}
       </div>
       <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
+      <RecortarFoto
+        archivo={elegida}
+        forma="escudo"
+        tamaño={256}
+        formato="png"
+        onListo={subir}
+        onCancelar={cerrarEncuadre}
+      />
     </div>
   );
 }

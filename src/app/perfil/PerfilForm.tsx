@@ -3,12 +3,12 @@
 import { useRef, useState } from "react";
 import type { Profile, Rol } from "@/lib/types";
 import { updateProfile, uploadAvatar } from "@/lib/actions/profile";
-import { resizeAndCompressImage } from "@/lib/image";
 import Card from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
+import RecortarFoto from "@/components/ui/RecortarFoto";
 import { IconCamera } from "@/components/icons";
 
 export default function PerfilForm({ profile, rol }: { profile: Profile; rol: Rol | null }) {
@@ -24,21 +24,33 @@ export default function PerfilForm({ profile, rol }: { profile: Profile; rol: Ro
   );
   const [actual, setActual] = useState(guardado);
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  const [elegida, setElegida] = useState<File | null>(null);
+
+  // Primero se encuadra; recién al confirmar se sube.
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      setMessage({ type: "error", text: "La foto no puede superar los 5 MB." });
+    if (file.size > 25 * 1024 * 1024) {
+      setMessage({ type: "error", text: "La foto no puede superar los 25 MB." });
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
+    setMessage(null);
+    setElegida(file);
+  }
 
+  function cerrarEncuadre() {
+    setElegida(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  async function subirFoto(recortada: File) {
+    cerrarEncuadre();
     setUploading(true);
     setMessage(null);
     try {
-      const compressed = await resizeAndCompressImage(file);
       const formData = new FormData();
-      formData.set("file", compressed);
+      formData.set("file", recortada);
       const result = await uploadAvatar(formData);
       if (result.error) {
         setMessage({ type: "error", text: result.error });
@@ -47,10 +59,9 @@ export default function PerfilForm({ profile, rol }: { profile: Profile; rol: Ro
         setMessage({ type: "ok", text: "Foto actualizada." });
       }
     } catch {
-      setMessage({ type: "error", text: "No se pudo procesar la imagen." });
+      setMessage({ type: "error", text: "No se pudo subir la foto." });
     } finally {
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
@@ -87,6 +98,15 @@ export default function PerfilForm({ profile, rol }: { profile: Profile; rol: Ro
             onChange={handleFileChange}
             disabled={uploading}
             className="hidden"
+          />
+          <RecortarFoto
+            archivo={elegida}
+            forma="circulo"
+            tamaño={512}
+            formato="jpeg"
+            calidad={0.85}
+            onListo={subirFoto}
+            onCancelar={cerrarEncuadre}
           />
         </div>
         <div className="text-center">
