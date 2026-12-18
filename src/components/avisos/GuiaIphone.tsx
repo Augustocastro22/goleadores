@@ -49,7 +49,7 @@ export default function GuiaIphone({ navegador }: { navegador: NavegadorIOS }) {
   );
 }
 
-function Paso({ numero, titulo, ayuda, dibujo }: { numero: number; titulo: string; ayuda: string; dibujo: ReactNode }) {
+export function Paso({ numero, titulo, ayuda, dibujo }: { numero: number; titulo: string; ayuda: string; dibujo: ReactNode }) {
   return (
     <li
       className="entrada flex gap-3 rounded-2xl border border-border bg-white/[0.03] p-3"
@@ -70,7 +70,7 @@ function Paso({ numero, titulo, ayuda, dibujo }: { numero: number; titulo: strin
 }
 
 /** El botón a buscar, marcado con un aro que late (quieto si el celular pide menos movimiento). */
-function Marcado({ children }: { children: ReactNode }) {
+export function Marcado({ children }: { children: ReactNode }) {
   return (
     <span className="relative flex items-center justify-center text-sky-400">
       <span className="absolute -inset-1.5 rounded-full ring-2 ring-gold-400 motion-safe:animate-pulse" aria-hidden="true" />

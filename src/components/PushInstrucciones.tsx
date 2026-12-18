@@ -5,9 +5,10 @@ const fuerte = "font-medium text-zinc-300";
 
 /**
  * Qué hacer para poder activar las notificaciones, según el caso: salir del
- * navegador de Instagram (con un botón que la abre en Chrome o Safari) o
- * desbloquearlas. Agregarla al inicio del iPhone se explica con dibujos en
- * GuiaIphone. Para los demás estados no muestra nada.
+ * navegador de Instagram (en Android con un botón a Chrome, en iPhone con los
+ * pasos del menú de Instagram) o desbloquearlas. Agregarla al inicio del
+ * iPhone se explica con dibujos en GuiaIphone. Para los demás estados no
+ * muestra nada.
  */
 export default function PushInstrucciones({
   estado,
