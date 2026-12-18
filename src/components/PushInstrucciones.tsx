@@ -1,11 +1,13 @@
+import AbrirEnNavegador from "@/components/avisos/AbrirEnNavegador";
 import type { Plataforma, PushEstado } from "@/lib/push/use-push-subscription";
 
 const fuerte = "font-medium text-zinc-300";
 
 /**
  * Qué hacer para poder activar las notificaciones, según el caso: salir del
- * navegador de Instagram o desbloquearlas. Agregarla al inicio del iPhone se
- * explica con dibujos en GuiaIphone. Para los demás estados no muestra nada.
+ * navegador de Instagram (con un botón que la abre en Chrome o Safari) o
+ * desbloquearlas. Agregarla al inicio del iPhone se explica con dibujos en
+ * GuiaIphone. Para los demás estados no muestra nada.
  */
 export default function PushInstrucciones({
   estado,
@@ -16,17 +18,7 @@ export default function PushInstrucciones({
   plataforma: Plataforma;
   className?: string;
 }) {
-  if (estado === "navegador-app") {
-    return (
-      <p className={className}>
-        Estás en el navegador de otra app (Instagram, Facebook o TikTok), que no deja recibir
-        notificaciones. Tocá <span className={fuerte}>{plataforma === "android" ? "⋮" : "⋯"}</span> arriba a la
-        derecha →{" "}
-        <span className={fuerte}>Abrir en el navegador</span>
-        {plataforma === "ios" ? " (Safari), agregala a inicio" : ""} y activalas desde ahí.
-      </p>
-    );
-  }
+  if (estado === "navegador-app") return <AbrirEnNavegador plataforma={plataforma} className={className} />;
 
   if (estado === "denegado") {
     return (
