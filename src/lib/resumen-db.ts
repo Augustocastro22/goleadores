@@ -12,14 +12,14 @@ import {
   type GanadorFila,
   type GrupoDatos,
   type JugadorFila,
-  type PartidoConFechas,
+  type PartidoConCarga,
 } from "@/lib/resumen-calculo";
 
 /*
  * Lee de la base lo del año para el resumen de temporada (las cuentas están
  * en resumen-calculo.ts). Todo con la sesión de quien lo pide: ve solo sus
  * grupos, y los votos llegan ya contados (get_ganadores_periodo, 0046).
- * Una vez que sale no cambia: ver corteDelResumen.
+ * Una vez que sale no entran partidos nuevos: ver corteDelResumen.
  */
 
 export interface ResumenCompleto {
@@ -46,7 +46,7 @@ export function resumenVisible(email: string | null | undefined): { anio: number
 }
 
 /**
- * Desde cuándo queda congelado el resumen de un año: el momento en que se
+ * Desde cuándo no entran partidos nuevos al resumen de un año: cuando se
  * mandó la notificación (resumen_avisos, 0046). null si todavía no salió
  * (el dueño lo revisa en vivo) o si no se pudo leer (mejor en vivo que nada).
  */
@@ -82,7 +82,7 @@ function trozos<T>(lista: T[], tam: number): T[][] {
 /**
  * Todo lo del año de unos grupos, como lo usan las cuentas (resumen y carta).
  * null si no hubo partidos. `incluir`: personas que van aunque no hayan jugado.
- * `corte`: solo lo que estaba cargado y cerrado a esa hora (ver alCorte).
+ * `corte`: solo los partidos que ya estaban cargados a esa hora (ver alCorte).
  */
 export function cargarDatosAnio(
   supabase: SupabaseClient,
@@ -107,11 +107,11 @@ export async function cargarDatosPeriodo(
   if (grupos.length === 0) return null;
 
   const [filasPartidos, porGrupo] = await Promise.all([
-    todas<PartidoConFechas>((a, b) =>
+    todas<PartidoConCarga>((a, b) =>
       supabase
         .from("partidos")
         .select(
-          "id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id, resultado_cargado_en, votacion_cierra_en"
+          "id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id, resultado_cargado_en"
         )
         .in(
           "grupo_id",
