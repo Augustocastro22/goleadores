@@ -14,10 +14,9 @@ export const metadata: Metadata = {
 /**
  * El resumen de temporada: primero el de la persona (todos sus grupos) y
  * después el de cada grupo. Se ve desde RESUMEN_SALIDA hasta el 15 de enero; antes,
- * solo el dueño de la app, para revisarlo (ver src/lib/resumen.ts). La primera vez
- * que entra a la app en época se abre solo (?solo=1, ver abrirResumenAlEntrar).
+ * solo el dueño de la app, para revisarlo (ver src/lib/resumen.ts).
  */
-export default async function ResumenPage({ searchParams }: { searchParams: Promise<{ grupo?: string; solo?: string }> }) {
+export default async function ResumenPage({ searchParams }: { searchParams: Promise<{ grupo?: string }> }) {
   const { supabase, user, grupos, grupo } = await getContexto();
   if (!user) redirect("/login");
   const visible = resumenVisible(user.email);
@@ -25,10 +24,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
   const { anio } = visible;
 
   const resumen = await cargarResumen(supabase, user.id, grupos, anio);
-  const { grupo: pedido, solo } = await searchParams;
   if (!resumen.personal && resumen.grupos.length === 0) {
-    // Se abrió solo al entrar y no tiene nada: de vuelta a los partidos, sin la tarjeta en blanco.
-    if (solo) redirect("/partidos");
     return (
       <Card className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 px-5 py-8 text-center">
         <p className="text-lg font-bold text-white">Tu {anio}, en blanco</p>
@@ -43,6 +39,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
   }
 
   // El grupo que se ve después del personal: el pedido, el que está mirando o el primero con resumen.
+  const pedido = (await searchParams).grupo;
   const conResumen = (id?: string) => resumen.grupos.find((r) => r.grupo.id === id);
   const grupoInicial = (conResumen(pedido) ?? conResumen(grupo?.id) ?? resumen.grupos[0])?.grupo.id ?? null;
 

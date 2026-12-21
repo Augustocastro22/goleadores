@@ -3,13 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isRecoverySession } from "@/lib/recovery";
 import { GRUPO_COOKIE, GRUPO_COOKIE_OPTIONS } from "@/lib/grupo-cookie";
 import { diaArgentina, VISITA_COOKIE, VISITA_COOKIE_OPTIONS } from "@/lib/visitas";
-import {
-  abrirResumenAlEntrar,
-  anioDelResumen,
-  diaDeSalida,
-  RESUMEN_ABIERTO_COOKIE,
-  RESUMEN_ABIERTO_COOKIE_OPTIONS,
-} from "@/lib/resumen";
 
 // No requieren sesión para poder verse.
 const NO_AUTH_REQUIRED_PATHS = [
@@ -123,33 +116,6 @@ export async function updateSession(request: NextRequest) {
     supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
     response.cookies.set(GRUPO_COOKIE, grupoParam, GRUPO_COOKIE_OPTIONS);
     return response;
-  }
-
-  // Resumen de temporada: la primera vez que entra a la app en época se abre
-  // solo; después queda el cartel en Partidos. La cookie marca que ya lo abrió
-  // en este navegador (también si entró por el cartel, el link o la notificación).
-  if (user) {
-    const anio = anioDelResumen(diaArgentina(), diaDeSalida());
-    const cookie = request.cookies.get(RESUMEN_ABIERTO_COOKIE)?.value;
-    if (anio !== null && cookie !== String(anio) && request.nextUrl.pathname === "/resumen") {
-      supabaseResponse.cookies.set(RESUMEN_ABIERTO_COOKIE, String(anio), RESUMEN_ABIERTO_COOKIE_OPTIONS);
-    } else if (
-      abrirResumenAlEntrar({
-        anio,
-        ruta: request.nextUrl.pathname,
-        busqueda: request.nextUrl.search,
-        modo: request.headers.get("sec-fetch-mode"),
-        cookie,
-      })
-    ) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/resumen";
-      url.search = "?solo=1";
-      const response = NextResponse.redirect(url);
-      supabaseResponse.cookies.getAll().forEach((c) => response.cookies.set(c));
-      response.cookies.set(RESUMEN_ABIERTO_COOKIE, String(anio), RESUMEN_ABIERTO_COOKIE_OPTIONS);
-      return response;
-    }
   }
 
   return supabaseResponse;

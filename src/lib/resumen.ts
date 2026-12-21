@@ -116,35 +116,6 @@ export function anioDelResumen(hoy: string, salida: string | null): number | nul
   return hoy >= salida && hoy <= `${anio + 1}-01-15` ? anio : null;
 }
 
-/** Marca, en cada navegador, que ya se abrió el resumen de ese año (el valor es el año). */
-export const RESUMEN_ABIERTO_COOKIE = "resumen_abierto";
-
-export const RESUMEN_ABIERTO_COOKIE_OPTIONS = {
-  path: "/",
-  maxAge: 60 * 60 * 24 * 60,
-  sameSite: "lax" as const,
-  httpOnly: true,
-};
-
-/**
- * Si al abrir la app hay que llevarlo directo al resumen: solo la primera vez
- * que entra en época y si en ese navegador todavía no lo abrió (por el
- * cartel, el link o la notificación). Después lo encuentra en el cartel de
- * Partidos. Es al entrar a la app (Partidos cargada de cero, sin nada en la
- * URL), nunca al moverse adentro, ni si viene a ver otra pantalla.
- */
-export function abrirResumenAlEntrar(e: {
-  anio: number | null;
-  ruta: string;
-  busqueda: string;
-  /** El encabezado Sec-Fetch-Mode: "navigate" cuando el navegador abre la página. */
-  modo: string | null;
-  cookie: string | undefined;
-}): boolean {
-  if (e.anio === null || e.cookie === String(e.anio)) return false;
-  return e.ruta === "/partidos" && e.busqueda === "" && e.modo === "navigate";
-}
-
 /** El año que ve el dueño fuera de época: el que se está jugando (en enero, el que terminó). */
 export function anioParaRevisar(hoy: string): number {
   const anio = Number(hoy.slice(0, 4));
