@@ -12,7 +12,7 @@ import {
   type GanadorFila,
   type GrupoDatos,
   type JugadorFila,
-  type PartidoConCarga,
+  type PartidoFila,
 } from "@/lib/resumen-calculo";
 
 /*
@@ -82,7 +82,7 @@ function trozos<T>(lista: T[], tam: number): T[][] {
 /**
  * Todo lo del año de unos grupos, como lo usan las cuentas (resumen y carta).
  * null si no hubo partidos. `incluir`: personas que van aunque no hayan jugado.
- * `corte`: solo los partidos que ya estaban cargados a esa hora (ver alCorte).
+ * `corte`: solo los partidos jugados hasta esa hora (ver alCorte).
  */
 export function cargarDatosAnio(
   supabase: SupabaseClient,
@@ -107,11 +107,11 @@ export async function cargarDatosPeriodo(
   if (grupos.length === 0) return null;
 
   const [filasPartidos, porGrupo] = await Promise.all([
-    todas<PartidoConCarga>((a, b) =>
+    todas<PartidoFila>((a, b) =>
       supabase
         .from("partidos")
         .select(
-          "id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id, resultado_cargado_en"
+          "id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id"
         )
         .in(
           "grupo_id",

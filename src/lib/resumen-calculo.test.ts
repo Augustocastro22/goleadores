@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   alCorte,
+  inicioDelPartido,
   calcularResumenGrupo,
   calcularResumenPersonal,
   type DatosResumen,
@@ -350,28 +351,20 @@ describe("resumen del grupo", () => {
   });
 });
 
-describe("una vez que sale no entran partidos nuevos", () => {
+describe("una vez que sale solo cuentan los partidos jugados hasta ese momento", () => {
+  // Salió el 21/12 a las 10:24 en Argentina.
   const corte = "2026-12-21T13:24:12.570811+00:00";
 
   function armar() {
-    // Uno viejo (sin fecha de carga guardada), uno cargado antes de salir, uno
-    // cargado antes con la votación todavía en curso al salir, y uno cargado después.
     const viejo = partido("2026-03-01", [["nico", 1], ["lucho", 0]], 0);
-    const cerrado = partido("2026-12-13", [["nico", 2], ["lucho", 0]], 1);
-    const enCurso = partido("2026-12-20", [["nico", 1], ["lucho", 1]], 0);
-    const tarde = partido("2026-12-28", [["nico", 3], ["lucho", 0]], 0);
-    const filas = [
-      { ...viejo.fila, resultado_cargado_en: null },
-      { ...cerrado.fila, resultado_cargado_en: "2026-12-14T01:00:00Z" },
-      { ...enCurso.fila, resultado_cargado_en: "2026-12-21T05:36:08.201008+00:00" },
-      { ...tarde.fila, resultado_cargado_en: "2026-12-29T02:00:00Z" },
-    ];
-    const ganadores: GanadorFila[] = [viejo, cerrado, enCurso, tarde].map((p) => ({
-      partido_id: p.fila.id,
-      tipo: "MVP",
-      jugador_id: "nico",
-    }));
-    return { filas, ganadores, jugadores: [viejo, cerrado, enCurso, tarde].flatMap((p) => p.jugadores), ids: filas.map((f) => f.id) };
+    // Del domingo antes de salir: cuenta aunque el resultado se haya cargado después.
+    const atrasado = partido("2026-12-20", [["nico", 2], ["lucho", 1]], 0);
+    const mismoDiaAntes = partido("2026-12-21", [["nico", 1], ["lucho", 0]], 0, { hora: "09:00:00" });
+    const mismoDiaDespues = partido("2026-12-21", [["nico", 5], ["lucho", 0]], 0, { hora: "21:00:00" });
+    const despues = partido("2026-12-28", [["nico", 3], ["lucho", 0]], 0);
+    const todos = [viejo, atrasado, mismoDiaAntes, mismoDiaDespues, despues];
+    const ganadores: GanadorFila[] = todos.map((p) => ({ partido_id: p.fila.id, tipo: "MVP", jugador_id: "nico" }));
+    return { filas: todos.map((p) => p.fila), ganadores, jugadores: todos.flatMap((p) => p.jugadores), ids: todos.map((p) => p.fila.id) };
   }
 
   it("sin corte (todavía no salió) va todo", () => {
@@ -379,22 +372,28 @@ describe("una vez que sale no entran partidos nuevos", () => {
     expect(alCorte(filas, ganadores, null)).toEqual({ partidos: filas, ganadores });
   });
 
-  it("solo los partidos cargados antes de salir, con su MVP y Peor", () => {
+  it("los jugados antes de salir, con su MVP y Peor; los de después no", () => {
     const { filas, ganadores, ids } = armar();
     const r = alCorte(filas, ganadores, corte);
     expect(r.partidos.map((p) => p.id)).toEqual(ids.slice(0, 3));
     expect(r.ganadores.map((g) => g.partido_id)).toEqual(ids.slice(0, 3));
   });
 
-  it("una votación en curso al salir suma cuando cierra; un partido cargado después no entra", () => {
+  it("un partido de antes cargado tarde suma sus goles, y su MVP cuando cierra la votación", () => {
     const { filas, ganadores, jugadores } = armar();
     const resumen = (g: GanadorFila[]) => {
       const x = alCorte(filas, g, corte);
       return calcularResumenPersonal({ ...datos([]), partidos: x.partidos, jugadores, ganadores: x.ganadores }, "nico");
     };
-    // Al salir la votación del 20/12 estaba abierta: todavía sin ganador.
-    expect(resumen(ganadores.slice(0, 2))).toMatchObject({ partidos: 3, goles: 4, mvp: 2 });
-    // Cuando cierra suma su MVP; el del 28/12 sigue afuera aunque tenga el suyo.
+    // La votación del 20/12 todavía abierta: el partido ya cuenta, sin ganador.
+    expect(resumen(ganadores.filter((g) => g.partido_id !== filas[1].id))).toMatchObject({ partidos: 3, goles: 4, mvp: 2 });
+    // Cuando cierra suma su MVP; los jugados después siguen afuera aunque tengan el suyo.
     expect(resumen(ganadores)).toMatchObject({ partidos: 3, goles: 4, mvp: 3 });
+  });
+
+  it("la hora del partido es la de Argentina, y sin hora cuenta desde las 00", () => {
+    expect(inicioDelPartido({ fecha: "2026-12-20", hora: "21:00:00" })).toBe(Date.parse("2026-12-21T00:00:00Z"));
+    expect(inicioDelPartido({ fecha: "2026-12-20", hora: "21:00" })).toBe(Date.parse("2026-12-21T00:00:00Z"));
+    expect(inicioDelPartido({ fecha: "2026-12-21", hora: null })).toBe(Date.parse("2026-12-21T03:00:00Z"));
   });
 });

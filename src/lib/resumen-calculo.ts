@@ -12,7 +12,7 @@ import {
  * Las cuentas del resumen de temporada, sin base de datos: reciben las filas
  * del año (ver src/lib/resumen-db.ts) y arman lo que muestran las tarjetas.
  * Se calcula en cada visita, pero una vez que sale no entran partidos nuevos:
- * solo los que ya estaban cargados en ese momento (ver alCorte).
+ * solo los jugados hasta ese momento (ver alCorte).
  */
 
 /** Un partido jugado del año, con lo que hace falta para el resumen. */
@@ -44,29 +44,27 @@ export interface GanadorFila {
   jugador_id: string;
 }
 
-/** Un partido con cuándo se cargó el resultado, para cortar el resumen (ver alCorte). */
-export interface PartidoConCarga extends PartidoFila {
-  /** null en los que se cargaron antes de que se guardara (0043). */
-  resultado_cargado_en: string | null;
+/** Cuándo empezó un partido: su fecha y hora en Argentina (UTC-3 todo el año). Sin hora, a las 00. */
+export function inicioDelPartido(p: Pick<PartidoFila, "fecha" | "hora">): number {
+  const hora = /^\d{2}:\d{2}/.test(p.hora ?? "") ? p.hora!.slice(0, 5) : "00:00";
+  return Date.parse(`${p.fecha}T${hora}:00-03:00`);
 }
 
 /**
  * Una vez que sale (`corte`: cuándo se mandó la notificación, resumen_avisos)
- * no entran partidos nuevos: solo los que tenían el resultado cargado a esa
- * hora. MVP y Peor de esos partidos sí suman cuando cierra la votación, aunque
- * cierre después: una que estaba en curso al salir cuenta cuando termina. Sin
+ * no entran partidos jugados después: solo los que se jugaron hasta esa hora.
+ * Esos cuentan aunque el resultado se cargue más tarde (un partido de antes que
+ * se cargó atrasado), y su MVP y Peor suman cuando cierra la votación. Sin
  * corte (todavía no salió, lo está revisando el dueño) va todo, en vivo.
- *
- * Tampoco frena un gol corregido después en un partido que ya contaba.
  */
-export function alCorte(
-  partidos: PartidoConCarga[],
+export function alCorte<P extends PartidoFila>(
+  partidos: P[],
   ganadores: GanadorFila[],
   corte: string | null
-): { partidos: PartidoConCarga[]; ganadores: GanadorFila[] } {
+): { partidos: P[]; ganadores: GanadorFila[] } {
   if (!corte) return { partidos, ganadores };
   const limite = Date.parse(corte);
-  const quedan = partidos.filter((p) => p.resultado_cargado_en === null || Date.parse(p.resultado_cargado_en) <= limite);
+  const quedan = partidos.filter((p) => inicioDelPartido(p) <= limite);
   const ids = new Set(quedan.map((p) => p.id));
   return { partidos: quedan, ganadores: ganadores.filter((g) => ids.has(g.partido_id)) };
 }
