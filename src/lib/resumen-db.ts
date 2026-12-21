@@ -33,7 +33,7 @@ export interface ResumenCompleto {
 type GrupoBasico = { id: string; nombre: string; logo_url: string | null };
 
 /**
- * Qué resumen ve alguien hoy: en época (de RESUMEN_SALIDA al 31/1) todos; antes, el
+ * Qué resumen ve alguien hoy: en época (de RESUMEN_SALIDA al 15/1) todos; antes, el
  * dueño de la app y, corriendo en local (npm run dev), cualquiera, para
  * probarlo. `vistaPrevia`: lo está viendo antes de que salga.
  */

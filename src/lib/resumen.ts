@@ -92,7 +92,7 @@ export interface ResumenGrupo {
 /*
  * Cuándo se ve: el día de salida lo decide el dueño con la variable de
  * entorno RESUMEN_SALIDA (AAAA-MM-DD). Ese día aparece para todos y llega la
- * notificación (src/lib/resumen-aviso.ts); queda hasta el 31 de enero. Sin la
+ * notificación (src/lib/resumen-aviso.ts); queda hasta el 15 de enero. Sin la
  * variable no sale: solo el dueño de la app (METRICAS_EMAILS) lo ve, para
  * revisarlo.
  */
@@ -113,7 +113,36 @@ function anioDeLaSalida(salida: string): number {
 export function anioDelResumen(hoy: string, salida: string | null): number | null {
   if (!salida) return null;
   const anio = anioDeLaSalida(salida);
-  return hoy >= salida && hoy <= `${anio + 1}-01-31` ? anio : null;
+  return hoy >= salida && hoy <= `${anio + 1}-01-15` ? anio : null;
+}
+
+/** Marca, en cada navegador, que ya se abrió el resumen de ese año (el valor es el año). */
+export const RESUMEN_ABIERTO_COOKIE = "resumen_abierto";
+
+export const RESUMEN_ABIERTO_COOKIE_OPTIONS = {
+  path: "/",
+  maxAge: 60 * 60 * 24 * 60,
+  sameSite: "lax" as const,
+  httpOnly: true,
+};
+
+/**
+ * Si al abrir la app hay que llevarlo directo al resumen: solo la primera vez
+ * que entra en época y si en ese navegador todavía no lo abrió (por el
+ * cartel, el link o la notificación). Después lo encuentra en el cartel de
+ * Partidos. Es al entrar a la app (Partidos cargada de cero, sin nada en la
+ * URL), nunca al moverse adentro, ni si viene a ver otra pantalla.
+ */
+export function abrirResumenAlEntrar(e: {
+  anio: number | null;
+  ruta: string;
+  busqueda: string;
+  /** El encabezado Sec-Fetch-Mode: "navigate" cuando el navegador abre la página. */
+  modo: string | null;
+  cookie: string | undefined;
+}): boolean {
+  if (e.anio === null || e.cookie === String(e.anio)) return false;
+  return e.ruta === "/partidos" && e.busqueda === "" && e.modo === "navigate";
 }
 
 /** El año que ve el dueño fuera de época: el que se está jugando (en enero, el que terminó). */

@@ -9,7 +9,7 @@ import {
   type JugadorFila,
   type PartidoFila,
 } from "./resumen-calculo";
-import { anioDelResumen, anioParaRevisar, diaDeSalida, numerosDelCierre } from "./resumen";
+import { abrirResumenAlEntrar, anioDelResumen, anioParaRevisar, diaDeSalida, numerosDelCierre } from "./resumen";
 
 const persona = (id: string) => ({ id, apodo: id[0].toUpperCase() + id.slice(1), fotoUrl: null });
 
@@ -75,12 +75,12 @@ function datos(
 }
 
 describe("cuándo se ve", () => {
-  it("desde el día de salida hasta el 31 de enero", () => {
+  it("desde el día de salida hasta el 15 de enero", () => {
     const salida = "2026-12-23";
     expect(anioDelResumen("2026-12-22", salida)).toBeNull();
     expect(anioDelResumen("2026-12-23", salida)).toBe(2026);
-    expect(anioDelResumen("2027-01-31", salida)).toBe(2026);
-    expect(anioDelResumen("2027-02-01", salida)).toBeNull();
+    expect(anioDelResumen("2027-01-15", salida)).toBe(2026);
+    expect(anioDelResumen("2027-01-16", salida)).toBeNull();
     // Si sale en enero, es el resumen del año que terminó.
     expect(anioDelResumen("2027-01-05", "2027-01-05")).toBe(2026);
   });
@@ -90,6 +90,36 @@ describe("cuándo se ve", () => {
     expect(diaDeSalida(undefined)).toBeNull();
     expect(diaDeSalida("23/12")).toBeNull();
     expect(diaDeSalida(" 2026-12-23 ")).toBe("2026-12-23");
+  });
+
+  describe("se abre solo la primera vez que entra a la app", () => {
+    const entrada = { anio: 2026, ruta: "/partidos", busqueda: "", modo: "navigate", cookie: undefined };
+
+    it("al abrir la app en Partidos, si en ese navegador no lo abrió", () => {
+      expect(abrirResumenAlEntrar(entrada)).toBe(true);
+      // La cookie de un año anterior no cuenta.
+      expect(abrirResumenAlEntrar({ ...entrada, cookie: "2025" })).toBe(true);
+    });
+
+    it("una sola vez: después queda el cartel", () => {
+      expect(abrirResumenAlEntrar({ ...entrada, cookie: "2026" })).toBe(false);
+    });
+
+    it("fuera de época no", () => {
+      expect(abrirResumenAlEntrar({ ...entrada, anio: null })).toBe(false);
+    });
+
+    it("no al moverse adentro de la app ni si vino a otra pantalla", () => {
+      // Navegar a Partidos desde otra pantalla (o el prefetch) no es "navigate".
+      expect(abrirResumenAlEntrar({ ...entrada, modo: "cors" })).toBe(false);
+      // Navegadores que no mandan el encabezado: solo el cartel.
+      expect(abrirResumenAlEntrar({ ...entrada, modo: null })).toBe(false);
+      // Una notificación que lleva a un partido, a desafíos o a otra pantalla.
+      expect(abrirResumenAlEntrar({ ...entrada, ruta: "/partidos/abc" })).toBe(false);
+      expect(abrirResumenAlEntrar({ ...entrada, ruta: "/partidos/desafios" })).toBe(false);
+      expect(abrirResumenAlEntrar({ ...entrada, ruta: "/estadisticas" })).toBe(false);
+      expect(abrirResumenAlEntrar({ ...entrada, busqueda: "?tab=historial" })).toBe(false);
+    });
   });
 
   it("el dueño lo revisa antes: el año que se está jugando", () => {

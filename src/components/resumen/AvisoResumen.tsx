@@ -8,7 +8,7 @@ import { C, foco } from "./paleta";
 import { ANTON } from "./piezas";
 
 /**
- * En Partidos, desde que sale hasta el 31 de enero: la entrada al resumen de
+ * En Partidos, desde que sale hasta el 15 de enero: la entrada al resumen de
  * temporada. Se puede cerrar (no vuelve ese año, en ese celular).
  */
 export default function AvisoResumen({ anio, vistaPrevia }: { anio: number; vistaPrevia: boolean }) {
