@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  alCorte,
   calcularResumenGrupo,
   calcularResumenPersonal,
   type DatosResumen,
@@ -346,5 +347,57 @@ describe("resumen del grupo", () => {
     expect(r.goles).toBe(9);
     expect(r.losQueMas.find((p) => p.clave === "goleador")).toBeUndefined();
     expect(r.losQueMenos.find((p) => p.clave === "sequia")).toBeUndefined();
+  });
+});
+
+describe("una vez que sale queda como salió", () => {
+  const corte = "2026-12-21T13:24:12.570811+00:00";
+  const fechas = (resultado: string | null, votacion: string | null) => ({
+    resultado_cargado_en: resultado,
+    votacion_cierra_en: votacion,
+  });
+
+  function armar() {
+    // Uno viejo (sin fechas guardadas), uno cerrado antes de salir, uno con la
+    // votación todavía abierta al salir y uno cargado después.
+    const viejo = partido("2026-03-01", [["nico", 1], ["lucho", 0]], 0);
+    const cerrado = partido("2026-12-13", [["nico", 2], ["lucho", 0]], 1);
+    const abierto = partido("2026-12-20", [["nico", 1], ["lucho", 1]], 0);
+    const tarde = partido("2026-12-28", [["nico", 3], ["lucho", 0]], 0);
+    const filas = [
+      { ...viejo.fila, ...fechas(null, null) },
+      { ...cerrado.fila, ...fechas("2026-12-14T01:00:00Z", "2026-12-16T01:00:00Z") },
+      { ...abierto.fila, ...fechas("2026-12-21T05:36:08.201008+00:00", "2026-12-23T05:36:08.201008+00:00") },
+      { ...tarde.fila, ...fechas("2026-12-29T02:00:00Z", "2026-12-31T02:00:00Z") },
+    ];
+    const ganadores: GanadorFila[] = [viejo, cerrado, abierto, tarde].map((p) => ({
+      partido_id: p.fila.id,
+      tipo: "MVP",
+      jugador_id: "nico",
+    }));
+    return { filas, ganadores, jugadores: [viejo, cerrado, abierto, tarde].flatMap((p) => p.jugadores), ids: filas.map((f) => f.id) };
+  }
+
+  it("sin corte (todavía no salió) va todo", () => {
+    const { filas, ganadores } = armar();
+    expect(alCorte(filas, ganadores, null)).toEqual({ partidos: filas, ganadores });
+  });
+
+  it("solo los resultados cargados antes, y MVP y Peor de las votaciones ya cerradas", () => {
+    const { filas, ganadores, ids } = armar();
+    const r = alCorte(filas, ganadores, corte);
+    expect(r.partidos.map((p) => p.id)).toEqual(ids.slice(0, 3));
+    expect(r.ganadores.map((g) => g.partido_id)).toEqual(ids.slice(0, 2));
+  });
+
+  it("el resumen no cambia cuando después cierra una votación o se carga un partido", () => {
+    const { filas, ganadores, jugadores } = armar();
+    // Lo que se vio al salir: la votación del 20/12 abierta (sin ganador) y el del 28/12 sin cargar.
+    const alSalir = alCorte(filas.slice(0, 3), ganadores.slice(0, 2), corte);
+    // Una semana después: la votación cerró y el del 28/12 está cargado, con su MVP.
+    const despues = alCorte(filas, ganadores, corte);
+    const resumen = (x: typeof alSalir) => calcularResumenPersonal({ ...datos([]), partidos: x.partidos, jugadores, ganadores: x.ganadores }, "nico");
+    expect(resumen(despues)).toEqual(resumen(alSalir));
+    expect(resumen(despues)).toMatchObject({ partidos: 3, goles: 4, mvp: 2 });
   });
 });

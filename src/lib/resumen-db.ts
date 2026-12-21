@@ -1,22 +1,25 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getConfig } from "@/lib/config";
 import { puedeVerMetricas } from "@/lib/metricas";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { diaArgentina } from "@/lib/visitas";
 import { anioDelResumen, anioParaRevisar, diaDeSalida, type PersonaResumen, type ResumenGrupo, type ResumenPersonal } from "@/lib/resumen";
 import {
+  alCorte,
   calcularResumenGrupo,
   calcularResumenPersonal,
   type DatosResumen,
   type GanadorFila,
   type GrupoDatos,
   type JugadorFila,
-  type PartidoFila,
+  type PartidoConFechas,
 } from "@/lib/resumen-calculo";
 
 /*
  * Lee de la base lo del año para el resumen de temporada (las cuentas están
  * en resumen-calculo.ts). Todo con la sesión de quien lo pide: ve solo sus
  * grupos, y los votos llegan ya contados (get_ganadores_periodo, 0046).
+ * Una vez que sale no cambia: ver corteDelResumen.
  */
 
 export interface ResumenCompleto {
@@ -42,6 +45,21 @@ export function resumenVisible(email: string | null | undefined): { anio: number
   return null;
 }
 
+/**
+ * Desde cuándo queda congelado el resumen de un año: el momento en que se
+ * mandó la notificación (resumen_avisos, 0046). null si todavía no salió
+ * (el dueño lo revisa en vivo) o si no se pudo leer (mejor en vivo que nada).
+ */
+export async function corteDelResumen(anio: number): Promise<string | null> {
+  const { data, error } = await createAdminClient()
+    .from("resumen_avisos")
+    .select("enviado_en")
+    .eq("anio", anio)
+    .maybeSingle();
+  if (error) console.error("Resumen: no se pudo leer cuándo salió.", error);
+  return data?.enviado_en ?? null;
+}
+
 const PAGINA = 1000;
 
 /** Todas las filas, de a 1000 (la API no devuelve más por pedido). */
@@ -64,14 +82,16 @@ function trozos<T>(lista: T[], tam: number): T[][] {
 /**
  * Todo lo del año de unos grupos, como lo usan las cuentas (resumen y carta).
  * null si no hubo partidos. `incluir`: personas que van aunque no hayan jugado.
+ * `corte`: solo lo que estaba cargado y cerrado a esa hora (ver alCorte).
  */
 export function cargarDatosAnio(
   supabase: SupabaseClient,
   grupos: GrupoBasico[],
   anio: number,
-  incluir: string[] = []
+  incluir: string[] = [],
+  corte: string | null = null
 ): Promise<DatosResumen | null> {
-  return cargarDatosPeriodo(supabase, grupos, { anio, desde: `${anio}-01-01`, hasta: `${anio}-12-31` }, incluir);
+  return cargarDatosPeriodo(supabase, grupos, { anio, desde: `${anio}-01-01`, hasta: `${anio}-12-31`, corte }, incluir);
 }
 
 /**
@@ -81,16 +101,18 @@ export function cargarDatosAnio(
 export async function cargarDatosPeriodo(
   supabase: SupabaseClient,
   grupos: GrupoBasico[],
-  { anio, desde, hasta }: { anio: number; desde: string; hasta: string },
+  { anio, desde, hasta, corte = null }: { anio: number; desde: string; hasta: string; corte?: string | null },
   incluir: string[] = []
 ): Promise<DatosResumen | null> {
   if (grupos.length === 0) return null;
 
-  const [partidos, porGrupo] = await Promise.all([
-    todas<PartidoFila>((a, b) =>
+  const [filasPartidos, porGrupo] = await Promise.all([
+    todas<PartidoConFechas>((a, b) =>
       supabase
         .from("partidos")
-        .select("id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id")
+        .select(
+          "id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id, resultado_cargado_en, votacion_cierra_en"
+        )
         .in(
           "grupo_id",
           grupos.map((g) => g.id)
@@ -131,6 +153,11 @@ export async function cargarDatosPeriodo(
       })
     ),
   ]);
+  const { partidos, ganadores } = alCorte(
+    filasPartidos,
+    porGrupo.flatMap((g) => g.ganadores),
+    corte
+  );
   if (partidos.length === 0) return null;
 
   // Los jugadores de cada partido, de a tandas (un pedido con miles de ids no entra en la URL).
@@ -170,7 +197,7 @@ export async function cargarDatosPeriodo(
     grupos: porGrupo.map((g) => g.datos),
     partidos,
     jugadores,
-    ganadores: porGrupo.flatMap((g) => g.ganadores),
+    ganadores,
     personas,
     canchas: Object.fromEntries(porGrupo.flatMap((g) => g.canchas.map((c) => [c.id, c.nombre]))),
   };
@@ -182,7 +209,8 @@ export async function cargarResumen(
   grupos: GrupoBasico[],
   anio: number
 ): Promise<ResumenCompleto> {
-  const datos = await cargarDatosAnio(supabase, grupos, anio, [yoId]);
+  const corte = await corteDelResumen(anio);
+  const datos = await cargarDatosAnio(supabase, grupos, anio, [yoId], corte);
   if (!datos) return { anio, personal: null, grupos: [] };
   return {
     anio,

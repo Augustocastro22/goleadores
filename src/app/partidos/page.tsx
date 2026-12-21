@@ -181,7 +181,7 @@ export default async function PartidosPage() {
   const empatados = resultados.filter((r) => r === "E").length;
   const perdidos = resultados.filter((r) => r === "P").length;
 
-  // El resumen de temporada: del 23/12 al 31/1 para todos; antes, solo el dueño (ver resumenVisible).
+  // El resumen de temporada: de RESUMEN_SALIDA al 31/1 para todos; antes, solo el dueño (ver resumenVisible).
   const temporada = resumenVisible(user.email);
 
   return (

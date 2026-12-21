@@ -11,7 +11,8 @@ import {
 /*
  * Las cuentas del resumen de temporada, sin base de datos: reciben las filas
  * del año (ver src/lib/resumen-db.ts) y arman lo que muestran las tarjetas.
- * Todo se calcula en el momento, así un gol corregido en diciembre ya cuenta.
+ * Se calcula en cada visita, pero una vez que sale queda como salió: entra
+ * solo lo que estaba cargado y cerrado en ese momento (ver alCorte).
  */
 
 /** Un partido jugado del año, con lo que hace falta para el resumen. */
@@ -41,6 +42,41 @@ export interface GanadorFila {
   partido_id: string;
   tipo: "MVP" | "PEOR";
   jugador_id: string;
+}
+
+/** Un partido con las dos fechas que hacen falta para congelar el resumen (ver alCorte). */
+export interface PartidoConFechas extends PartidoFila {
+  /** Cuándo se cargó el resultado; null en los que se cargaron antes de que se guardara (0043). */
+  resultado_cargado_en: string | null;
+  /** Cuándo cierra (o cerró) la votación por tiempo; null en los de antes de que se guardara (0029). */
+  votacion_cierra_en: string | null;
+}
+
+/** ¿Algo de la base (fecha y hora, o null si es de antes de que se guardara) pasó antes del corte? */
+function antesDelCorte(momento: string | null, corte: string): boolean {
+  return momento === null || Date.parse(momento) <= Date.parse(corte);
+}
+
+/**
+ * El resumen queda como salió (`corte`: cuándo se mandó la notificación,
+ * resumen_avisos). Solo entran los partidos con el resultado ya cargado a esa
+ * hora, y MVP y Peor de las votaciones que ya habían cerrado por tiempo: una
+ * que estaba abierta no suma después aunque cierre. Sin corte (todavía no
+ * salió, lo está revisando el dueño) va todo, en vivo.
+ *
+ * No lo frena: un gol corregido después en un partido que ya contaba, ni una
+ * votación que cerró antes de tiempo porque votaron todos dentro de las 48 h
+ * previas al corte (esa queda afuera; no se guarda cuándo se completó).
+ */
+export function alCorte(
+  partidos: PartidoConFechas[],
+  ganadores: GanadorFila[],
+  corte: string | null
+): { partidos: PartidoConFechas[]; ganadores: GanadorFila[] } {
+  if (!corte) return { partidos, ganadores };
+  const quedan = partidos.filter((p) => antesDelCorte(p.resultado_cargado_en, corte));
+  const votacionCerrada = new Set(quedan.filter((p) => antesDelCorte(p.votacion_cierra_en, corte)).map((p) => p.id));
+  return { partidos: quedan, ganadores: ganadores.filter((g) => votacionCerrada.has(g.partido_id)) };
 }
 
 export interface GrupoDatos extends GrupoResumen {
