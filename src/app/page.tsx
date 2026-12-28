@@ -26,6 +26,7 @@ import {
 } from "@/components/landing/datos";
 import { CanchaDosEquipos, MediaCancha, Muestra, PASTO, TITULO } from "@/components/landing/piezas";
 import Marcador from "@/components/Marcador";
+import MedirPaso from "@/components/MedirPaso";
 import HeroProximoPartido from "@/components/partido/HeroProximoPartido";
 import Podio from "@/components/Podio";
 import { anton } from "@/components/resumen/fuentes";
@@ -102,6 +103,7 @@ export default function Landing() {
 
   return (
     <div data-ancho-completo className={`${anton.variable} overflow-x-clip`}>
+      <MedirPaso paso="visita" />
       {/* Portada: la cancha. */}
       <header className="relative pb-12 lg:pb-16" style={{ background: PASTO }}>
         <div className={`${CONTENEDOR} flex items-center justify-between gap-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5`}>

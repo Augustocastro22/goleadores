@@ -69,7 +69,9 @@ export default function PrivacidadPage() {
             <li>
               <strong className="text-white">Datos técnicos:</strong> cookies necesarias para
               mantener tu sesión abierta y recordar qué grupo estás mirando, y los días en que
-              entrás a la app, para saber cuánta gente la usa. No usamos cookies de publicidad ni
+              entrás a la app, para saber cuánta gente la usa. Si llegás sin cuenta, una cookie
+              recuerda por una semana desde dónde viniste (por ejemplo, un anuncio en Instagram),
+              para contar cuántas personas llegan y cuántas se registran: no dice quién sos. No usamos cookies de publicidad ni
               de seguimiento.
             </li>
           </ul>

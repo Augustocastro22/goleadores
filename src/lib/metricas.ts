@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { diaArgentina } from "@/lib/visitas";
 import { resumenAvisos } from "@/lib/push/avisos-metricas";
+import { resumirEmbudo, type FilaEmbudo } from "@/lib/embudo";
 
 /**
  * Métricas de uso de toda la app para /metricas (solo el dueño). Se lee todo
@@ -128,6 +129,7 @@ export async function getMetricas(admin: SupabaseClient) {
     push,
     usuariosAuth,
     suscripciones,
+    embudoRes,
   ] = await Promise.all([
     todas<Perfil>((a, b) => admin.from("profiles").select("id, nombre, apellido, apodo, created_at, eliminado_en").range(a, b)),
     todas<{ id: string; nombre: string; created_at: string }>((a, b) => admin.from("grupos").select("id, nombre, created_at").range(a, b)),
@@ -154,6 +156,9 @@ export async function getMetricas(admin: SupabaseClient) {
     admin.auth.admin.listUsers({ perPage: 1000 }),
     // Todas (no solo las nuevas): para ver cuántos de los que entran tienen los avisos.
     todas<{ user_id: string; endpoint: string }>((a, b) => admin.from("push_subscriptions").select("user_id, endpoint").range(a, b)),
+    todas<FilaEmbudo>((a, b) =>
+      admin.from("embudo_diario").select("dia, origen, paso, cantidad").gte("dia", desde14).order("dia").range(a, b)
+    ),
   ]);
 
   // Sin la migración 0043 todavía no existe resultado_cargado_en: se reintenta sin esa columna.
@@ -304,6 +309,8 @@ export async function getMetricas(admin: SupabaseClient) {
     indicadores,
     activosPorDia,
     avisos,
+    // null: falta la migración 0052.
+    embudo: embudoRes.error ? null : resumirEmbudo(embudoRes.data),
     entraron,
     nuevos,
     gruposActivos,

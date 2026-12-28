@@ -136,6 +136,9 @@ export default function MetricasVista({ m }: { m: Metricas }) {
         </div>
       </Card>
 
+      <Titulo detalle="últimos 14 días">De la visita a la cuenta</Titulo>
+      <Embudo embudo={m.embudo} />
+
       <Titulo detalle="últimos 14 días">Avisos activados</Titulo>
       <AvisosActivados avisos={m.avisos} />
 
@@ -201,6 +204,59 @@ export default function MetricasVista({ m }: { m: Metricas }) {
         ))}
       </Card>
     </div>
+  );
+}
+
+/** De dónde llega la gente sin cuenta y cuántos terminan creándola. */
+function Embudo({ embudo }: { embudo: Metricas["embudo"] }) {
+  if (!embudo) {
+    return (
+      <Card className="border-gold-500/30 p-4 text-sm text-gold-400">
+        Falta correr la migración <code>0052_embudo_registro.sql</code>: sin ella no se cuentan las visitas ni de dónde
+        vienen.
+      </Card>
+    );
+  }
+  const { total, origenes } = embudo;
+  if (origenes.length === 0) {
+    return <Card className="p-4 text-sm text-zinc-500">Todavía no se registró ninguna visita.</Card>;
+  }
+  const numero = (n: number) => <span className={n === 0 ? "text-zinc-600" : ""}>{n}</span>;
+  return (
+    <Card className="overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead>
+            <tr className="border-b border-border text-[11px] text-zinc-500">
+              <th className="px-3 py-2 text-left font-medium">De dónde</th>
+              <th className="px-2 py-2 text-right font-medium">Visitas</th>
+              <th className="px-2 py-2 text-right font-medium">Registro</th>
+              <th className="px-3 py-2 text-right font-medium">Cuentas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {origenes.map((o) => (
+              <tr key={o.origen} className="border-b border-border/50 text-zinc-300">
+                <td className="px-3 py-1.5">{o.label}</td>
+                <td className="px-2 py-1.5 text-right">{numero(o.visita)}</td>
+                <td className="px-2 py-1.5 text-right">{numero(o.registro)}</td>
+                <td className="px-3 py-1.5 text-right">{numero(o.cuenta)}</td>
+              </tr>
+            ))}
+            <tr className="font-semibold text-white">
+              <td className="px-3 py-2">Total</td>
+              <td className="px-2 py-2 text-right">{total.visita}</td>
+              <td className="px-2 py-2 text-right">{total.registro}</td>
+              <td className="px-3 py-2 text-right">{total.cuenta}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-border/60 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-500">
+        Visitas: abrieron la portada. Registro: abrieron «Crear cuenta». Cada navegador cuenta una vez por día. Los
+        invitados entran por el link de su grupo, así que no suman visita.
+      </p>
+    </Card>
   );
 }
 

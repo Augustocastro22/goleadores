@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { rutaInterna } from "@/lib/ruta-interna";
+import { contarCuentaNueva } from "@/lib/embudo-cuenta";
 
 /**
  * Destino de los links que manda Supabase por mail:
@@ -38,6 +39,8 @@ export async function GET(request: NextRequest) {
       if (searchParams.get("oauth") && !data.user?.user_metadata?.privacidad_aceptada_en) {
         await supabase.auth.updateUser({ data: { privacidad_aceptada_en: new Date().toISOString() } });
       }
+      // Las cuentas con email ya se contaron al registrarse (ver signup()).
+      if (searchParams.get("oauth")) await contarCuentaNueva(data.user?.created_at, next);
       return NextResponse.redirect(`${origin}${destino}`);
     }
   }

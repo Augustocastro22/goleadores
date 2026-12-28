@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { contarCuentaNueva } from "@/lib/embudo-cuenta";
 import { getSiteUrl } from "@/lib/site-url";
 import { rutaInterna } from "@/lib/ruta-interna";
 
@@ -100,6 +101,8 @@ export async function signup(formData: FormData) {
       )
     );
   }
+
+  await contarCuentaNueva(data.user?.created_at, destino(formData));
 
   if (!data.session) {
     // La cuenta se creó pero todavía no hay sesión hasta que confirme el mail.

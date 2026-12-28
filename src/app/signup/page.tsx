@@ -4,6 +4,7 @@ import Card from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import BotonGoogle from "@/components/BotonGoogle";
+import MedirPaso from "@/components/MedirPaso";
 
 export default async function SignupPage({
   searchParams,
@@ -16,6 +17,7 @@ export default async function SignupPage({
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center">
+      <MedirPaso paso="registro" next={next} />
       <div className="mb-8 flex flex-col items-center gap-2 text-center">
         <span className="text-4xl">⚽</span>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">Crear cuenta</h1>
