@@ -14,6 +14,7 @@ export default async function SignupPage({
   const { error, next } = await searchParams;
   const vieneDeInvitacion = next?.startsWith("/unirse/");
   const vieneDeDesafio = next?.startsWith("/desafiar/");
+  const vieneDeRival = next?.startsWith("/rival/");
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center">
@@ -24,6 +25,8 @@ export default async function SignupPage({
         <p className="text-sm text-zinc-500">
           {vieneDeInvitacion
             ? "Creá tu cuenta y te sumamos al grupo"
+            : vieneDeRival
+              ? "Creá tu cuenta para confirmar el partido"
             : vieneDeDesafio
               ? "Creá tu cuenta para mandar el desafío"
               : "Creá tu cuenta y armá el grupo de tu equipo"}

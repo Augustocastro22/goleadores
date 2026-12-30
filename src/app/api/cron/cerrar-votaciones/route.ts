@@ -4,6 +4,7 @@ import { cerrarDesempatesVencidos, cerrarVotacionSiCorresponde } from "@/lib/vot
 import { avisarDesafio } from "@/lib/desafios-avisos";
 import { recordarConfirmaciones } from "@/lib/recordatorios";
 import { recordarVotaciones } from "@/lib/recordatorios-votacion";
+import { recordarMandarAlRival } from "@/lib/recordatorio-rival";
 import { avisarResumen, recordarResumen } from "@/lib/resumen-aviso";
 import { borrarGruposVencidos } from "@/lib/grupos-eliminados";
 
@@ -53,6 +54,9 @@ export async function GET(request: NextRequest) {
   // Votaciones abiertas: a los que no votaron y al admin, cuántos faltan y cuándo cierra.
   const recordadosVotacion = await recordarVotaciones();
 
+  // Resultados cargados ayer que nadie le mandó al rival.
+  const recordadosRival = await recordarMandarAlRival();
+
   // El día que sale el resumen de temporada (RESUMEN_SALIDA): la notificación, una sola vez.
   const avisadosResumen = await avisarResumen();
   // Y a los dos días, el recordatorio a los que todavía no entraron a la app.
@@ -66,6 +70,7 @@ export async function GET(request: NextRequest) {
     desafios: (desafiosVencidos ?? []).length,
     recordados,
     recordadosVotacion,
+    recordadosRival,
     avisadosResumen,
     recordadosResumen,
     gruposBorrados,

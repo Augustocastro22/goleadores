@@ -8,7 +8,6 @@ import TablaRanking, { SelectorVista, type TipoTabla } from "@/components/TablaR
 import Card from "@/components/ui/Card";
 import { IconGoal, IconThumbsDown, IconTrophy } from "@/components/icons";
 import { ComponentType, SVGProps } from "react";
-import GrupoLogo from "@/components/ui/GrupoLogo";
 import { BotonCompartir, type Imagen } from "@/components/Compartir";
 import { OPCION_COLOR, OPCION_DISENO, OPCION_NOMBRES } from "@/lib/compartir/opciones";
 import {
@@ -20,8 +19,11 @@ import {
   vecesElegido,
   type FiltroPartidos,
 } from "@/lib/tipos-partido";
-import { historialDesafios, type DesafioVista, type HistorialRival } from "@/lib/desafios";
-import { RESULTADO_CLASS, RESULTADO_PLURAL } from "@/lib/resultado";
+import type { DesafioVista } from "@/lib/desafios";
+import { historialRivales, partidosContraRivales } from "@/lib/historial-rivales";
+import HistorialRivales from "@/components/HistorialRivales";
+import InsigniaRivales from "@/components/rival/InsigniaRivales";
+import { accionesConRivales } from "@/components/rival/acciones-historial";
 import PilaSobres, { SoloSiAbierto } from "@/components/sobres/PilaSobres";
 import type { DatosSobre, GanadorSobre } from "@/components/sobres/comun";
 
@@ -37,7 +39,7 @@ export default async function EstadisticasPage({
   const filtro = leerFiltroPartidos(tipo ?? tipoViejo);
   // Cada ranking de votos se muestra solo si el grupo vota esa categoría (los
   // votos de cuando sí votaba quedan guardados y vuelven si se reactiva).
-  const [config, goleadores, mvp, peor, partidosRes, desafiosRes, tipos, ganadores] = await Promise.all([
+  const [config, goleadores, mvp, peor, partidosRes, desafiosRes, tipos, ganadores, contraRivales, sumadosRes] = await Promise.all([
     getConfig(supabase, grupo.id),
     filtro === "todos"
       ? supabase.rpc("get_goleadores", { p_grupo_id: grupo.id })
@@ -56,6 +58,8 @@ export default async function EstadisticasPage({
     supabase.rpc("get_desafios", { p_grupo_id: grupo.id }),
     tiposDePartidos(supabase, grupo.id),
     filtro === "todos" ? null : ganadoresDeVotaciones(supabase, grupo.id),
+    partidosContraRivales(supabase, grupo.id),
+    supabase.rpc("get_rivales_sumados", { p_grupo_id: grupo.id }),
   ]);
   const dosTipos = hayDosTipos(tipos);
   // MVP y Peor de los partidos del filtro: las mismas filas que goleadores (ya filtradas, con sus
@@ -68,7 +72,9 @@ export default async function EstadisticasPage({
   };
   const mvpRows = rankingVotos("MVP", (mvp.data ?? []) as RankingRow[]);
   const peorRows = rankingVotos("PEOR", (peor.data ?? []) as RankingRow[]);
-  const historial = historialDesafios((desafiosRes.data ?? []) as DesafioVista[]);
+  const historial = historialRivales(contraRivales, (desafiosRes.data ?? []) as DesafioVista[]);
+  const acciones =
+    grupo.rol === "admin" ? await accionesConRivales(supabase, grupo.id, historial, contraRivales) : undefined;
   const votacionActiva = grupoVota(config);
 
   // Estado de la votación de los últimos partidos, todos a la vez (no uno
@@ -228,44 +234,17 @@ export default async function EstadisticasPage({
           ultimoPartidoPendiente={ultimoEnFiltro ? ultimoDesempates.find((d) => d.tipo === "PEOR" && !d.resuelto) : undefined}
         />
       )}
-      {historial.length > 0 && <HistorialDesafios filas={historial} />}
+      {historial.length > 0 && (
+        <HistorialRivales
+          filas={historial}
+          acciones={acciones}
+          grupoAdmin={grupo.rol === "admin" ? grupo.id : undefined}
+          insignia={
+            !sumadosRes.error && <InsigniaRivales sumados={sumadosRes.data as number} esAdmin={grupo.rol === "admin"} />
+          }
+        />
+      )}
     </div>
-  );
-}
-
-/** Contra cada grupo desafiado: G/E/P de los resultados verificados y los sin verificar. */
-function HistorialDesafios({ filas }: { filas: HistorialRival[] }) {
-  return (
-    <section>
-      <h2 className="mb-1 text-lg font-bold text-white">Desafíos</h2>
-      <p className="mb-3 text-xs text-zinc-500">
-        Contra otros grupos. Los sin verificar (sin acuerdo en el resultado) no cuentan como ganados ni
-        perdidos.
-      </p>
-      <Card className="divide-y divide-border overflow-hidden py-1">
-        {filas.map((f) => (
-          <div key={f.rivalNombre} className="flex items-center gap-3 px-4 py-3">
-            <GrupoLogo src={f.rivalLogoUrl} nombre={f.rivalNombre} size={32} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-white">vs {f.rivalNombre}</p>
-              {f.sinVerificar > 0 && <p className="text-xs text-zinc-500">{f.sinVerificar} sin verificar</p>}
-            </div>
-            <div className="flex shrink-0 gap-1.5">
-              {(["G", "E", "P"] as const).map((r) => (
-                <span
-                  key={r}
-                  className={`flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums ${RESULTADO_CLASS[r]}`}
-                  title={RESULTADO_PLURAL[r]}
-                >
-                  {r === "G" ? f.ganados : r === "E" ? f.empatados : f.perdidos}
-                  {r}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </Card>
-    </section>
   );
 }
 

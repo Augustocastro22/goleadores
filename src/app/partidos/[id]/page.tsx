@@ -28,6 +28,7 @@ import {
 } from "@/lib/confirmacion";
 import type { Bloqueo, DesempatePartido, EstadoVotacion, Profile, RankingRow, Respuesta } from "@/lib/types";
 import Card from "@/components/ui/Card";
+import { buttonClass } from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
@@ -35,6 +36,8 @@ import { BotonCompartir, type Formato } from "@/components/Compartir";
 import { OPCION_COLOR, OPCION_DISENO, OPCION_NOMBRES } from "@/lib/compartir/opciones";
 import { IconChevronRight } from "@/components/icons";
 import type { DesafioVista } from "@/lib/desafios";
+import { claveDeDesafio, claveDeNombre, historialRivales, partidosContraRivales, sinPartido } from "@/lib/historial-rivales";
+import { HistorialContraRival } from "@/components/HistorialRivales";
 import { ganadoresDeEmpate, MAX_CO_GANADORES, textoEmpateSinDefinir } from "@/lib/desempate";
 import { getCanchas, parecidas } from "@/lib/canchas";
 import { unificarCanchas } from "@/lib/actions/admin";
@@ -43,6 +46,12 @@ import SubmitButton from "@/components/SubmitButton";
 import GolesEditor from "./GolesEditor";
 import SugerenciasGoles, { type SugerenciaVista } from "./SugerenciasGoles";
 import type { EstadoGoles } from "@/lib/sugerencias-goles";
+import MandarAlRival from "@/components/rival/MandarAlRival";
+import { partidosEnEspera, viejosParaElLink } from "@/lib/partidos-viejos";
+import { estadoConConocido, estadoDelEnvio, linksDeDesafios } from "@/lib/links-rival";
+import { getRivalesConocidos } from "@/lib/rivales-conocidos";
+import AvisarRival from "@/components/rival/AvisarRival";
+import { getSiteUrl } from "@/lib/site-url";
 import DesafioPanel, { type PropuestaResultado } from "./DesafioPanel";
 import type { Ocupado } from "./ConvocadosEditor";
 import ConvocadosEditor from "./ConvocadosEditor";
@@ -59,12 +68,22 @@ interface ParticipanteRow {
   profiles: Profile;
 }
 
+/** Pasados estos días de jugado, mandárselo al rival queda en un renglón. */
+const DIAS_PARA_MANDAR = 14;
+
 export default async function PartidoDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ resultado?: string; mandar?: string }>;
 }) {
   const { id } = await params;
+  // Recién creado con el resultado ya cargado (lo pone createPartido).
+  const { resultado: recien, mandar } = await searchParams;
+  const recienCargado = recien === "nuevo";
+  // Desde el historial contra un rival: "Mandarles el link".
+  const desdeHistorial = mandar === "1";
   const ctx = await getContexto();
   const { supabase, user } = ctx;
   if (!user) redirect("/login");
@@ -213,6 +232,40 @@ export default async function PartidoDetailPage({
       createdAt: p.created_at,
     }));
   }
+  // Contra un equipo de afuera: cómo les fue las otras veces. Al cargar el resultado no va, para no distraer.
+  let contraEsteRival: ReturnType<typeof sinPartido> = null;
+  const contraRivales = interno || cancelado ? [] : await partidosContraRivales(supabase, partido.grupo_id);
+  if (!interno && !cancelado && !cargandoResultado) {
+    const { data: desafiosData } = await supabase.rpc("get_desafios", { p_grupo_id: partido.grupo_id });
+    const clave = desafio ? claveDeDesafio(desafio) : claveDeNombre(partido.rival);
+    const fila = historialRivales(contraRivales, (desafiosData ?? []) as DesafioVista[]).find((f) => f.clave === clave);
+    contraEsteRival = fila ? sinPartido(fila, id) : null;
+  }
+
+  // Mandárselo al rival (0050_link_rival.sql): el admin, contra un equipo de afuera que no está vinculado.
+  const [linkDelDesafio, envioRival] = await Promise.all([
+    desafio ? linksDeDesafios([desafio.id]).then((links) => links.get(desafio.id)) : undefined,
+    isAdmin && !interno && !partido.desafio_id && !cancelado && partido.codigo_rival
+      ? estadoDelEnvio(supabase, partido)
+      : null,
+  ]);
+  const hace = (Date.parse(hoy) - Date.parse(partido.fecha)) / 86_400_000;
+
+  // Los que ya jugaron contra ellos y pueden ir con el link, para que los confirmen.
+  const enEspera = envioRival ? await partidosEnEspera(supabase, partido.grupo_id) : [];
+  // Contra un grupo de la app con el que ya jugaron: se le avisa directo y el link queda en un renglón.
+  const conocido = envioRival
+    ? await estadoConConocido(supabase, partido, await getRivalesConocidos(supabase, partido.grupo_id), enEspera)
+    : null;
+  const estadoEnvio =
+    conocido || (envioRival === "sin_mandar" && partido.jugado && hace > DIAS_PARA_MANDAR) ? "discreto" : envioRival;
+  const viejos = viejosParaElLink(
+    contraRivales,
+    enEspera,
+    partido,
+    envioRival === "mandado" || enEspera.some((e) => e.invitacionId === id)
+  );
+
   const golesDeJugadores = participantes.filter((p) => p.equipo === 1).reduce((t, p) => t + p.goles, 0);
 
   // Correcciones de goles que mandaron los jugadores (0045_sugerencias_goles.sql): el admin
@@ -479,6 +532,7 @@ export default async function PartidoDetailPage({
           golesDeJugadores={golesDeJugadores}
           partidoJugado={partido.jugado}
           canchas={canchas}
+          link={linkDelDesafio}
         />
       )}
 
@@ -526,6 +580,48 @@ export default async function PartidoDetailPage({
           respuestas={null}
           faltaResultado
         />
+      )}
+
+      {/* Siempre en el mismo lugar, también mientras se carga el resultado: al guardarlo abre la hoja. */}
+      {conocido && !cargandoResultado && (
+        <AvisarRival partidoId={id} grupoId={partido.grupo_id} jugado={partido.jugado} conocido={conocido} />
+      )}
+      {estadoEnvio && (
+        <MandarAlRival
+          partidoId={id}
+          partido={{
+            nosotros: grupoDelPartido?.nombre ?? "Nosotros",
+            rival: partido.rival,
+            fecha: partido.fecha,
+            hora: partido.hora,
+            lugar: partido.lugar,
+            resultado: partido.jugado
+              ? { mios: partido.goles_otros + golesDeJugadores, suyos: partido.goles_rival }
+              : null,
+          }}
+          url={`${await getSiteUrl()}/rival/${partido.codigo_rival}`}
+          estado={estadoEnvio}
+          oculta={cargandoResultado}
+          abrirAlEntrar={(recienCargado || desdeHistorial) && partido.jugado}
+          desdeHistorial={desdeHistorial}
+          sinHoja={conocido !== null}
+          viejos={viejos}
+        />
+      )}
+
+      {/* El grupo recién creado desde el link de un rival: falta traer a los jugadores. */}
+      {desafio && isAdmin && !partido.jugado && todosLosJugadores.length === 1 && (
+        <Card className="flex flex-col gap-3 p-4">
+          <div>
+            <h2 className="font-bold text-white">Sumá a los tuyos</h2>
+            <p className="mt-1 text-sm text-zinc-400">
+              Pasales el link del grupo por WhatsApp: entran y ya los podés convocar para este partido.
+            </p>
+          </div>
+          <Link href={urlConGrupo("/admin?tab=grupo", partido.grupo_id)} className={buttonClass("primary", "sm", "self-start")}>
+            Invitar jugadores
+          </Link>
+        </Card>
       )}
 
       {/* Una vez que empezó el partido ya no se cambia: lo corrige el admin. */}
@@ -614,6 +710,18 @@ export default async function PartidoDetailPage({
             conConfirmacion={conConfirmacion}
           />
         )
+      )}
+
+      {contraEsteRival && <HistorialContraRival fila={contraEsteRival} />}
+
+      {isAdmin && !interno && partido.jugado && (
+        <Link
+          href={urlConGrupo(`/partidos/nuevo?revancha=${id}`, partido.grupo_id)}
+          transitionTypes={["adelante"]}
+          className={buttonClass("secondary", "md", "w-full")}
+        >
+          Armar la revancha
+        </Link>
       )}
 
       {/* Cargando el resultado, la convocatoria queda en una fila que se despliega (abierta si

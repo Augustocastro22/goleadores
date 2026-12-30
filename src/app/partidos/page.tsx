@@ -13,6 +13,8 @@ import SugerenciasCartel from "@/components/SugerenciasCartel";
 import DisponibilidadBanner from "@/components/DisponibilidadBanner";
 import DisponibilidadModoBanner from "@/components/DisponibilidadModoBanner";
 import { hoyArgentina } from "@/lib/confirmacion";
+import { partidosPorConfirmar } from "@/lib/partidos-viejos";
+import { invitacionesRecibidas } from "@/lib/rivales-conocidos";
 import { desafiosConGolesDeMas, esperaMiRespuesta, type DesafioVista } from "@/lib/desafios";
 import { esPartidoInterno, getConfig, nombresDelPartido } from "@/lib/config";
 import { sugerirModoJuego } from "@/lib/modo-juego";
@@ -58,8 +60,13 @@ export default async function PartidosPage() {
   const sugerido = preguntarModo ? await sugerirModoJuego(supabase, grupo.id) : null;
   const hoy = hoyArgentina();
   const desafios = (desafiosRaw ?? []) as DesafioVista[];
+  // También los partidos viejos que otro grupo tiene anotados contra este.
   const desafiosParaResponder =
-    grupo.rol === "admin" ? desafios.filter((d) => esperaMiRespuesta(d, hoy)).length : 0;
+    grupo.rol === "admin"
+      ? desafios.filter((d) => esperaMiRespuesta(d, hoy)).length +
+        (await partidosPorConfirmar(supabase, grupo.id)).length +
+        (await invitacionesRecibidas(supabase, grupo.id)).length
+      : 0;
   const desafioPorPartido = new Map(desafios.filter((d) => d.partido_id).map((d) => [d.partido_id, d]));
 
   const resumenPorPartido = new Map<

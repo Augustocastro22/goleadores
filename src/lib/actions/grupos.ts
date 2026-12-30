@@ -9,6 +9,7 @@ import { enviarPush } from "@/lib/push/send";
 import { GRUPO_COOKIE, GRUPO_COOKIE_OPTIONS, urlConGrupo } from "@/lib/grupo-cookie";
 import { filasConfig, parseConfig } from "@/lib/config";
 import { revisarTrasSalida } from "@/lib/votaciones";
+import { rutaInterna } from "@/lib/ruta-interna";
 
 async function activarGrupo(grupoId: string) {
   (await cookies()).set(GRUPO_COOKIE, grupoId, GRUPO_COOKIE_OPTIONS);
@@ -43,7 +44,8 @@ export async function crearGrupo(formData: FormData) {
   ]);
 
   await activarGrupo(grupoId);
-  redirect("/admin?tab=grupo");
+  // Creado desde el link de un rival: vuelve ahí, a aceptar el partido.
+  redirect(rutaInterna(String(formData.get("next") ?? "")) ?? "/admin?tab=grupo");
 }
 
 /** Acepta el código solo o el link completo de invitación. */

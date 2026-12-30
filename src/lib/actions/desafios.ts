@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { randomBytes } from "node:crypto";
 import { enviarPush } from "@/lib/push/send";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getContexto, rolEn } from "@/lib/grupo";
 import { urlConGrupo } from "@/lib/grupo-cookie";
 import { extraerCodigo, fechaDesafio } from "@/lib/desafios";
 import { avisarDesafio } from "@/lib/desafios-avisos";
+import { adminsDe, apodoDe } from "@/lib/admins";
 
 interface DesafioRow {
   id: string;
@@ -24,27 +24,6 @@ interface DesafioRow {
 }
 
 const DESAFIOS_URL = "/partidos/desafios";
-
-/**
- * Admins de un grupo. Para avisarle al otro grupo hace falta la service
- * role: RLS no deja ver los miembros de un grupo del que no sos parte.
- */
-async function adminsDe(grupoId: string | null): Promise<string[]> {
-  if (!grupoId) return [];
-  const { data, error } = await createAdminClient()
-    .from("grupo_miembros")
-    .select("jugador_id")
-    .eq("grupo_id", grupoId)
-    .eq("rol", "admin");
-  if (error) console.error("No se pudieron leer los admins para avisar:", error);
-  return (data ?? []).map((m) => m.jugador_id);
-}
-
-/** Apodo de quien hizo un cambio, para el aviso a los demás admins de su grupo. */
-async function apodoDe(userId: string): Promise<string> {
-  const { data } = await createAdminClient().from("profiles").select("apodo").eq("id", userId).maybeSingle();
-  return data?.apodo || "Un admin";
-}
 
 /** Partido de cada grupo de un desafío, con sus convocados (service role, por lo mismo). */
 async function partidosDelDesafio(desafioId: string) {
@@ -68,33 +47,10 @@ function revalidar() {
   revalidatePath("/estadisticas");
 }
 
-/** Nombre y escudo del grupo de un código, para confirmar a quién se desafía antes de mandarlo. */
-export async function buscarGrupoParaDesafiar(codigo: string) {
-  const { supabase, grupo } = await getContexto();
-  // Los jugadores también buscan: el admin desafía y el jugador propone (ver propuestas-desafio.ts).
-  if (!grupo) return { error: "Tenés que ser parte de un grupo para desafiar a otro." };
-  const limpio = extraerCodigo(codigo);
-  if (!limpio) return { error: "Pegá el código de desafío del otro grupo." };
-
-  const { data } = await supabase
-    .rpc("get_grupo_por_codigo_desafio", { p_codigo: limpio })
-    .maybeSingle<{ id: string; nombre: string; logo_url: string | null; jugados: number; sin_verificar: number }>();
-  if (!data) return { error: "No hay ningún grupo con ese código de desafío." };
-  if (data.id === grupo.id) return { error: "Ese es el código de tu propio grupo." };
-  return {
-    grupo: {
-      nombre: data.nombre,
-      logoUrl: data.logo_url,
-      jugados: Number(data.jugados),
-      sinVerificar: Number(data.sin_verificar),
-    },
-  };
-}
-
 export async function crearDesafio(formData: FormData) {
   const ctx = await getContexto();
   const { supabase, user } = ctx;
-  // Desde el link de desafío se elige el grupo; desde /partidos/desafios es el activo.
+  // El que eligió en el link de desafío (/desafiar/<codigo>).
   const grupoElegido = String(formData.get("grupo_id") ?? "") || ctx.grupo?.id || "";
   const grupo = ctx.grupos.find((g) => g.id === grupoElegido);
   if (!user || grupo?.rol !== "admin") return { error: "Solo el admin puede desafiar a otro grupo." };
@@ -212,6 +168,14 @@ export async function cancelarDesafio(formData: FormData) {
   const conPartidos = desafio.estado === "aceptado" || desafio.estado === "suspendido";
   const partidos = conPartidos ? await partidosDelDesafio(desafioId) : [];
   if (!partidos) return { error: "No se pudo cancelar, probá de nuevo." };
+  // Si vino por un link (0050), el partido que el otro había cargado por su cuenta no se borra.
+  const { data: link } = await createAdminClient()
+    .from("invitaciones_rival")
+    .select("partido_id, rival_original_aceptante")
+    .eq("desafio_id", desafioId)
+    .maybeSingle();
+  const sigueEnPie = (partidoId: string) =>
+    !!link && (link.partido_id === partidoId || link.rival_original_aceptante !== null);
 
   const { error } = await supabase.rpc("cancelar_desafio", {
     p_desafio_id: desafioId,
@@ -250,6 +214,17 @@ export async function cancelarDesafio(formData: FormData) {
           // Los admins de los dos grupos se enteran aunque no estén convocados.
           ...(await adminsDe(partido.grupo_id)),
         ];
+        if (!esMiGrupo && sigueEnPie(partido.id)) {
+          await enviarPush(
+            destinatarios.filter((id) => id !== user.id),
+            {
+              title: "Se bajó el rival",
+              body: `${miNombre} no juega el partido del ${cuando}. Sigue cargado: busquen otro rival o cancélenlo.`,
+              url: urlConGrupo(`/partidos/${partido.id}`, partido.grupo_id),
+            }
+          );
+          continue;
+        }
         await enviarPush(
           destinatarios.filter((id) => id !== user.id),
           {
@@ -267,21 +242,6 @@ export async function cancelarDesafio(formData: FormData) {
   revalidar();
   // Puede venir de la página del partido, que ya no existe.
   redirect(DESAFIOS_URL);
-}
-
-/** Invalida el código de desafío anterior y genera uno nuevo. */
-export async function regenerarCodigoDesafio() {
-  const { supabase, grupo } = await getContexto();
-  if (grupo?.rol !== "admin") return { error: "Solo el admin puede renovar el código." };
-
-  const { error } = await supabase
-    .from("grupos")
-    .update({ codigo_desafio: randomBytes(5).toString("hex") })
-    .eq("id", grupo.id);
-  if (error) return { error: error.message };
-
-  revalidatePath(DESAFIOS_URL);
-  return { success: true };
 }
 
 // ─────────────────────────────────────────────────────────────────────────

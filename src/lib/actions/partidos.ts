@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { enviarPush } from "@/lib/push/send";
 import {
   esPartidoInterno,
@@ -14,6 +15,9 @@ import { categoriasTexto, VOTACION_HORAS, votacionVencida } from "@/lib/votacion
 import { cerrarVotacionSiCorresponde } from "@/lib/votaciones";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getContexto, rolEn } from "@/lib/grupo";
+import { apodoDe } from "@/lib/admins";
+import { avisarInvitado, getInvitado, retirarInvitado } from "@/lib/invitados";
+import { invitarGrupoRival, sumarPartidosViejos } from "@/lib/actions/rival";
 import { urlConGrupo } from "@/lib/grupo-cookie";
 import {
   formatearMomento,
@@ -200,13 +204,49 @@ export async function createPartido(formData: FormData) {
     return { error: "Revisá los goles: tienen que ser números enteros, 0 o más." };
   }
 
+  // Si lo propuso un jugador, primero se toma la propuesta (para que dos admins no armen el
+  // mismo partido); si después no se puede crear, vuelve a quedar pendiente.
+  const propuestaId = String(formData.get("propuesta_id") ?? "");
+  let autorPropuesta: string | null = null;
+  if (propuestaId) {
+    const { data: tomada } = await supabase
+      .from("propuestas_desafio")
+      .update({ estado: "aprobada", resuelta_por: user.id, resuelta_en: new Date().toISOString() })
+      .eq("id", propuestaId)
+      .eq("grupo_id", grupo.id)
+      .eq("estado", "pendiente")
+      .select("autor_id")
+      .maybeSingle();
+    if (!tomada) return { error: "Esa propuesta ya no está: otro admin la respondió o la retiraron." };
+    autorPropuesta = tomada.autor_id;
+  }
+
   const { data: partido, error } = await supabase
     .from("partidos")
     .insert({ grupo_id: grupo.id, fecha, hora, lugar, rival, nombre_equipo: nombreEquipo, created_by: user.id })
     .select()
     .single();
 
-  if (error) return { error: error.message };
+  if (error) {
+    if (propuestaId) {
+      await supabase
+        .from("propuestas_desafio")
+        .update({ estado: "pendiente", resuelta_por: null, resuelta_en: null })
+        .eq("id", propuestaId);
+    }
+    return { error: error.message };
+  }
+  if (autorPropuesta && autorPropuesta !== user.id) {
+    const autor = autorPropuesta;
+    after(async () => {
+      const quien = await apodoDe(user.id);
+      await enviarPush([autor], {
+        title: "Aprobaron tu partido",
+        body: `${quien} armó el partido contra ${rival} para el ${fechaCorta(fecha)}${hora ? ` a las ${hora.slice(0, 5)}` : ""} en ${lugar}.`,
+        url: urlConGrupo(`/partidos/${partido.id}`, grupo.id),
+      });
+    });
+  }
 
   // Un partido que ya pasó no es una convocatoria: entran todos como que
   // jugaron y no se avisa a nadie (los avisa guardarGolesPartido, más abajo).
@@ -253,15 +293,26 @@ export async function createPartido(formData: FormData) {
     }
   }
 
+  // Un rival que ya está en la app: se le avisa directo, sin link. Si no sale, el partido
+  // queda igual y se le puede avisar desde su página (ver AvisarRival).
+  const rivalGrupoId = interno ? "" : String(formData.get("rival_grupo_id") ?? "");
+  if (rivalGrupoId) {
+    const { error: avisoError } = jugado
+      ? await sumarPartidosViejos(grupo.id, rivalGrupoId, [partido.id])
+      : await invitarGrupoRival(partido.id, rivalGrupoId);
+    if (avisoError) console.error("No se le pudo avisar al rival:", avisoError);
+  }
+
   revalidatePath("/partidos");
-  redirect(`/partidos/${partido.id}`);
+  // Con el resultado ya cargado y un rival de afuera, se le ofrece mandárselo (ver MandarAlRival).
+  redirect(`/partidos/${partido.id}${jugado && !interno ? "?resultado=nuevo" : ""}`);
 }
 
 export async function deletePartido(formData: FormData) {
   const partidoId = String(formData.get("partido_id") ?? "");
   if (!partidoId) return { error: "Partido inválido." };
 
-  const { supabase, isAdmin } = await requireAdminDePartido(partidoId);
+  const { supabase, userId, isAdmin } = await requireAdminDePartido(partidoId);
   if (!isAdmin) return { error: "Solo el admin puede borrar partidos." };
 
   const { data: partido } = await supabase.from("partidos").select("desafio_id").eq("id", partidoId).single();
@@ -269,8 +320,11 @@ export async function deletePartido(formData: FormData) {
     return { error: "Es un partido de un desafío: para que no se juegue, cancelá el desafío." };
   }
 
+  // Se lee antes: la invitación se borra con el partido.
+  const invitado = await getInvitado(partidoId);
   const { error } = await supabase.from("partidos").delete().eq("id", partidoId);
   if (error) return { error: error.message };
+  after(() => avisarInvitado(invitado, "cancelado", userId));
 
   revalidatePath("/partidos");
   revalidatePath("/estadisticas");
@@ -309,6 +363,7 @@ export async function cancelarPartido(formData: FormData) {
     .update({ cancelado_en: new Date().toISOString() })
     .eq("id", partidoId);
   if (error) return { error: error.message };
+  after(async () => avisarInvitado(await getInvitado(partidoId), "cancelado", userId));
 
   const { data: convocados } = await supabase
     .from("partido_jugadores")
@@ -350,6 +405,7 @@ export async function reprogramarPartido(formData: FormData) {
 
   const { error } = await supabase.from("partidos").update({ cancelado_en: null }).eq("id", partidoId);
   if (error) return { error: error.message };
+  after(async () => avisarInvitado(await getInvitado(partidoId), "repuesto", userId));
 
   const { data: convocados } = await supabase
     .from("partido_jugadores")
@@ -421,6 +477,9 @@ export async function actualizarConvocados({ partidoId, participantes, equipos }
         .update({ rival, nombre_equipo: nombreEquipo })
         .eq("id", partidoId);
       if (error) return { error: error.message };
+      // Era contra un grupo al que ya le habían avisado: ya no es contra ellos.
+      const invitado = await retirarInvitado(supabase, partidoId);
+      after(() => avisarInvitado(invitado, "retirada", userId));
       partido.rival = rival;
       partido.nombre_equipo = nombreEquipo;
     }
@@ -547,7 +606,7 @@ export interface GolesInput {
 
 export async function guardarGolesPartido({ partidoId, goles, golesOtros, golesRival, votar }: GolesInput) {
   if (!partidoId) return { error: "Partido inválido." };
-  const { supabase, isAdmin, grupoId } = await requireAdminDePartido(partidoId);
+  const { supabase, userId, isAdmin, grupoId } = await requireAdminDePartido(partidoId);
   if (!isAdmin || !grupoId) return { error: "Solo el admin puede cargar goles." };
 
   if (
@@ -679,6 +738,8 @@ export async function guardarGolesPartido({ partidoId, goles, golesOtros, golesR
     })
     .eq("id", partidoId);
   if (partidoError) return { error: partidoError.message };
+  // El grupo invitado que todavía no respondió: ahora lo que confirma es el resultado.
+  if (!partido.jugado) after(async () => avisarInvitado(await getInvitado(partidoId), "resultado", userId));
 
   const avisarVotacion = votacion.con_votacion && !partido.votacion_abierta_notificada;
   // Sin votación, la primera vez que se cargan los goles se avisa el resultado

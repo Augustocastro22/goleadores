@@ -30,7 +30,8 @@ import SubmitButton from "@/components/SubmitButton";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 import HoraSelect from "@/components/HoraSelect";
 import CanchaInput from "@/components/CanchaInput";
-import { CancelarDesafio } from "../desafios/AccionesDesafio";
+import { versionDelRival, type LinkDeDesafio } from "@/lib/links-rival";
+import { CancelarDesafio, SepararRival, TenianRazon } from "../desafios/AccionesDesafio";
 import { ESTADO_VARIANT, novedadesDesafio } from "../desafios/DesafioCard";
 
 /** Una propuesta de resultado, vista desde este grupo. */
@@ -64,6 +65,7 @@ export default function DesafioPanel({
   golesDeJugadores,
   partidoJugado,
   canchas,
+  link,
 }: {
   desafio: DesafioVista;
   grupoId: string;
@@ -76,6 +78,8 @@ export default function DesafioPanel({
   partidoJugado: boolean;
   /** Las canchas del grupo, para proponer otro lugar. */
   canchas: { nombre: string }[];
+  /** Si nació de un link para el rival (no de un desafío). */
+  link?: LinkDeDesafio;
 }) {
   const ocultos = (
     <>
@@ -87,6 +91,13 @@ export default function DesafioPanel({
   const confirmarResultado = isAdmin && puedeConfirmarResultado(d);
   const novedades = novedadesDesafio(d);
   const golesDeMas = d.marcador_mios !== null && golesDeJugadores > d.marcador_mios;
+  // "No son ellos": el que mandó el link, mientras no hay resultado. Uno que ya se había jugado, cualquiera.
+  const separar = isAdmin && !!link && (link.vinculado || (d.soy_desafiante && !d.resultado_cargado && d.estado !== "cancelado"));
+  const version =
+    isAdmin && link?.vinculado && d.resultado_estado === "sin_verificar"
+      ? versionDelRival(link, grupoId, d.soy_desafiante)
+      : null;
+  const otroNombre = d.soy_desafiante && link?.rivalEscrito && link.rivalEscrito.trim().toLowerCase() !== d.rival_nombre.trim().toLowerCase();
   const faltanGoles = isAdmin && !partidoJugado && d.marcador_mios !== null;
 
   return (
@@ -95,9 +106,18 @@ export default function DesafioPanel({
         <div className="flex items-center gap-3">
           <GrupoLogo src={d.rival_logo_url} nombre={d.rival_nombre} size={40} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">Desafío vs {d.rival_nombre}</p>
-            <p className="truncate text-xs text-zinc-500">
-              {d.soy_desafiante ? "Los desafiaron ustedes" : "Los desafiaron a ustedes"} ·{" "}
+            <p className="truncate text-sm font-semibold text-white">
+              {link ? "Partido" : "Desafío"} vs {d.rival_nombre}
+            </p>
+            <p className="text-xs text-zinc-500">
+              {link
+                ? d.soy_desafiante
+                  ? "Lo confirmaron ellos"
+                  : "Lo confirmaron ustedes"
+                : d.soy_desafiante
+                  ? "Los desafiaron ustedes"
+                  : "Los desafiaron a ustedes"}{" "}
+              ·{" "}
               <Link href={urlConGrupo("/partidos/desafios", grupoId)} className="text-primary-400 hover:text-primary-300">
                 Ver desafíos
               </Link>
@@ -105,6 +125,7 @@ export default function DesafioPanel({
           </div>
           <Badge variant={ESTADO_VARIANT[d.estado]}>{ESTADO_DESAFIO_LABEL[d.estado]}</Badge>
         </div>
+        {otroNombre && <p className="text-sm text-zinc-400">Los tenías como {link!.rivalEscrito}.</p>}
         {novedades.map((linea) => (
           <p key={linea} className="text-sm text-gold-400">
             {linea}
@@ -217,7 +238,7 @@ export default function DesafioPanel({
         </Card>
       )}
 
-      {isAdmin && (puedeSuspender(d) || puedeReprogramar(d) || puedeCancelar(d, hoy)) && (
+      {isAdmin && (puedeSuspender(d) || puedeReprogramar(d) || puedeCancelar(d, hoy) || separar) && (
         <Card className="flex flex-col gap-3 p-4">
           {puedeReprogramar(d) && (
             <details className="group">
@@ -264,6 +285,10 @@ export default function DesafioPanel({
             )}
             {puedeCancelar(d, hoy) && (
               <CancelarDesafio desafioId={d.id} grupoId={grupoId} rival={d.rival_nombre} estado={d.estado} />
+            )}
+            {version && <TenianRazon desafioId={d.id} grupoId={grupoId} rival={d.rival_nombre} version={version} />}
+            {separar && (
+              <SepararRival desafioId={d.id} grupoId={grupoId} rival={d.rival_nombre} vinculado={link!.vinculado} />
             )}
           </div>
         </Card>

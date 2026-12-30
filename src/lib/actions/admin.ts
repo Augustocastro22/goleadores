@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import { enviarPush } from "@/lib/push/send";
 import { getContexto, rolEn } from "@/lib/grupo";
 import { urlConGrupo } from "@/lib/grupo-cookie";
+import { claveDeNombre } from "@/lib/historial-rivales";
+import { avisarInvitado, getInvitado, retirarInvitado } from "@/lib/invitados";
 import { filasConfig, parseConfig, parseModoJuego } from "@/lib/config";
 import { revisarTrasSalida } from "@/lib/votaciones";
 import { hoyArgentina, puedeCargarResultado } from "@/lib/confirmacion";
@@ -69,7 +72,7 @@ export async function editarPartido(formData: FormData) {
 
   const { data: anterior } = await supabase
     .from("partidos")
-    .select("grupo_id, fecha, hora, jugado, desafio_id, nombre_equipo")
+    .select("grupo_id, fecha, hora, lugar, rival, jugado, desafio_id, nombre_equipo")
     .eq("id", partidoId)
     .single();
   if (!anterior) return { error: "Partido no encontrado." };
@@ -99,6 +102,16 @@ export async function editarPartido(formData: FormData) {
     .update({ fecha, hora, lugar, rival })
     .eq("id", partidoId);
   if (error) return { error: error.message };
+
+  // El grupo invitado directo que todavía no respondió: si ya no es contra ellos se retira, y
+  // si cambió cuándo o dónde se juega, que lo sepan.
+  const adminId = ctx.user!.id;
+  if (claveDeNombre(anterior.rival) !== claveDeNombre(rival)) {
+    const invitado = await retirarInvitado(supabase, partidoId);
+    after(() => avisarInvitado(invitado, "retirada", adminId));
+  } else if (!anterior.jugado && (cambioHorario || anterior.lugar !== lugar)) {
+    after(async () => avisarInvitado(await getInvitado(partidoId), "cambio", adminId));
+  }
 
   // Cambió el día o la hora: si el admin lo pide, todos vuelven a confirmar
   // (menos él, que ya sabe). Los que dijeron que no, también: puede que ahora sí puedan.

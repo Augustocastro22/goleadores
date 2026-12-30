@@ -26,14 +26,16 @@ async function escudo(url: string | null): Promise<string | null> {
 
 export async function imagenGrupo(
   grupo: { nombre: string; logoUrl: string | null } | null,
-  encabezado: string
+  encabezado: string,
+  /** El link de un partido: el resultado en lugar del nombre, y cuándo y dónde abajo. */
+  { titulo, pie }: { titulo?: string; pie?: string } = {}
 ) {
   const icono = await readFile(join(process.cwd(), "public/icons/icon-512.png"));
   const iconoSrc = `data:image/png;base64,${icono.toString("base64")}`;
   const escudoSrc = await escudo(grupo?.logoUrl ?? null);
 
-  const nombre = grupo?.nombre ?? "Goleadores";
-  const tamanioNombre = nombre.length > 22 ? 64 : nombre.length > 14 ? 80 : 96;
+  const nombre = (grupo && titulo) || (grupo?.nombre ?? "Goleadores");
+  const tamanioNombre = nombre.length > 44 ? 48 : nombre.length > 22 ? 64 : nombre.length > 14 ? 80 : 96;
 
   return new ImageResponse(
     (
@@ -62,6 +64,7 @@ export async function imagenGrupo(
           <div style={{ fontSize: tamanioNombre, fontWeight: 800, letterSpacing: -2, lineHeight: 1.05 }}>
             {nombre}
           </div>
+          {grupo && pie && <div style={{ fontSize: 34, color: "#d4d4d8" }}>{pie}</div>}
           <div style={{ display: "flex", gap: 14, fontSize: 34, fontWeight: 700 }}>
             <span style={{ color: "white" }}>Goleadores</span>
             <span style={{ color: "#52525b" }}>·</span>

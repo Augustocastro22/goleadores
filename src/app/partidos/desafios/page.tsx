@@ -2,18 +2,25 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireGrupo } from "@/lib/grupo";
 import { getCanchas } from "@/lib/canchas";
-import { getSiteUrl } from "@/lib/site-url";
+import { linksDeDesafios } from "@/lib/links-rival";
+import { urlConGrupo } from "@/lib/grupo-cookie";
 import { hoyArgentina } from "@/lib/confirmacion";
 import { seccionDesafio, type DesafioVista, type SeccionDesafio } from "@/lib/desafios";
-import { regenerarCodigoDesafio } from "@/lib/actions/desafios";
 import Card from "@/components/ui/Card";
 import { buttonClass } from "@/components/ui/Button";
-import ActionForm from "@/components/ActionForm";
-import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 import { IconChevronRight } from "@/components/icons";
-import DesafiarForm from "./DesafiarForm";
-import CodigoDesafio from "./CodigoDesafio";
+import InvitacionCard from "./InvitacionCard";
+import ProponerPartidoForm from "./ProponerPartidoForm";
 import DesafioCard from "./DesafioCard";
+import PartidosPorConfirmar from "./PorConfirmar";
+import { partidosDeEsosDias, partidosPorConfirmar, type PorConfirmar } from "@/lib/partidos-viejos";
+import {
+  getRivalesConocidos,
+  invitacionesRecibidas,
+  nombresDeRivales,
+  sugerenciasDeRival,
+  type RivalConocido,
+} from "@/lib/rivales-conocidos";
 import PropuestasDesafio, { type PropuestaVista } from "./PropuestasDesafio";
 
 const SECCIONES: { id: SeccionDesafio; titulo: string }[] = [
@@ -24,26 +31,32 @@ const SECCIONES: { id: SeccionDesafio; titulo: string }[] = [
 ];
 
 /**
- * Las propuestas de desafío pendientes que puede ver: todas si es admin, las
- * suyas si no (lo decide RLS). Con el nombre y escudo del rival, por su código.
+ * Las propuestas pendientes que puede ver: todas si es admin, las suyas si no
+ * (lo decide RLS). Las que vienen de un link de desafío, con el grupo de ese código.
  */
-async function cargarPropuestas(supabase: SupabaseClient, grupoId: string): Promise<PropuestaVista[]> {
+async function cargarPropuestas(
+  supabase: SupabaseClient,
+  grupoId: string,
+  conocidos: RivalConocido[]
+): Promise<PropuestaVista[]> {
   const { data } = await supabase
     .from("propuestas_desafio")
-    .select("id, autor_id, codigo, fecha, hora, lugar, autor:profiles!propuestas_desafio_autor_id_fkey(apodo)")
+    .select("id, autor_id, codigo, rival_nombre, rival_grupo_id, fecha, hora, lugar, autor:profiles!propuestas_desafio_autor_id_fkey(apodo)")
     .eq("grupo_id", grupoId)
     .eq("estado", "pendiente")
     .order("created_at");
   const filas = (data ?? []) as unknown as {
     id: string;
     autor_id: string;
-    codigo: string;
+    codigo: string | null;
+    rival_nombre: string | null;
+    rival_grupo_id: string | null;
     fecha: string;
     hora: string | null;
     lugar: string;
     autor: { apodo: string } | null;
   }[];
-  const codigos = [...new Set(filas.map((f) => f.codigo))];
+  const codigos = [...new Set(filas.flatMap((f) => f.codigo ?? []))];
   const rivales = new Map(
     await Promise.all(
       codigos.map(async (c) => {
@@ -61,7 +74,10 @@ async function cargarPropuestas(supabase: SupabaseClient, grupoId: string): Prom
     fecha: f.fecha,
     hora: f.hora,
     lugar: f.lugar,
-    rival: rivales.get(f.codigo) ?? null,
+    porLink: f.codigo !== null,
+    rival: f.codigo
+      ? (rivales.get(f.codigo) ?? null)
+      : { nombre: f.rival_nombre!, logoUrl: conocidos.find((c) => c.id === f.rival_grupo_id)?.logoUrl ?? null },
   }));
 }
 
@@ -70,15 +86,22 @@ export default async function DesafiosPage() {
   const esAdmin = grupo.rol === "admin";
   const hoy = hoyArgentina();
 
-  const [{ data }, { data: grupoRow }, canchas, propuestas] = await Promise.all([
+  const conocidos = await getRivalesConocidos(supabase, grupo.id);
+  const [{ data }, canchas, propuestas, invitaciones, nombres] = await Promise.all([
     supabase.rpc("get_desafios", { p_grupo_id: grupo.id }),
-    esAdmin
-      ? supabase.from("grupos").select("codigo_desafio").eq("id", grupo.id).single()
-      : Promise.resolve({ data: null }),
     getCanchas(supabase, grupo.id),
-    cargarPropuestas(supabase, grupo.id),
+    cargarPropuestas(supabase, grupo.id, conocidos),
+    esAdmin ? invitacionesRecibidas(supabase, grupo.id) : [],
+    esAdmin ? [] : nombresDeRivales(supabase, grupo.id),
   ]);
   const desafios = (data ?? []) as DesafioVista[];
+  // Partidos ya jugados que otros grupos tienen anotados contra este, juntos por rival.
+  const porConfirmar = esAdmin ? await partidosPorConfirmar(supabase, grupo.id) : [];
+  const porRival = new Map<string, PorConfirmar[]>();
+  for (const p of porConfirmar) porRival.set(p.rival_id, [...(porRival.get(p.rival_id) ?? []), p]);
+  const propios = await partidosDeEsosDias(supabase, [grupo.id], porConfirmar.map((p) => p.fecha), true);
+  const propiosPorFecha = Object.fromEntries([...propios].map(([clave, lista]) => [clave.split("|")[1], lista]));
+  const links = await linksDeDesafios(desafios.map((d) => d.id));
 
   const porSeccion = new Map<SeccionDesafio, DesafioVista[]>();
   for (const d of desafios) {
@@ -103,12 +126,54 @@ export default async function DesafiosPage() {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">Desafíos</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          Partidos contra otros grupos de Goleadores. Si el otro grupo acepta, el partido aparece en
+          Partidos contra otros equipos que están en la app. Cuando el otro acepta, el partido aparece en
           Partidos de los dos.
         </p>
       </div>
 
-      <DesafiarForm hoy={hoy} canchas={canchas} esAdmin={esAdmin} />
+      {porRival.size > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-bold text-white">Partidos que ya jugaron</h2>
+          <div className="flex flex-col gap-3">
+            {[...porRival].map(([rivalId, lista]) => (
+              <PartidosPorConfirmar
+                key={rivalId}
+                partidos={lista}
+                grupo={{ id: grupo.id, nombre: grupo.nombre }}
+                propios={propiosPorFecha}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {invitaciones.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-bold text-white">Los invitaron a jugar</h2>
+          <div className="flex flex-col gap-3">
+            {invitaciones.map((i) => (
+              <InvitacionCard key={i.partido_id} invitacion={i} grupoId={grupo.id} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {esAdmin ? (
+        <Link
+          href={urlConGrupo("/partidos/nuevo?contra=1", grupo.id)}
+          transitionTypes={["adelante"]}
+          className={buttonClass("primary", "md", "w-full")}
+        >
+          Armar un partido
+        </Link>
+      ) : (
+        <ProponerPartidoForm
+          hoy={hoy}
+          canchas={canchas}
+          sugerencias={sugerenciasDeRival(conocidos, nombres)}
+          grupoId={grupo.id}
+        />
+      )}
 
       <PropuestasDesafio
         propuestas={propuestas}
@@ -121,11 +186,10 @@ export default async function DesafiosPage() {
 
       {desafios.length === 0 ? (
         <Card className="px-5 py-10 text-center text-sm text-zinc-500">
-          Todavía no hay desafíos.
+          Todavía no hay partidos confirmados con otros equipos.
           {esAdmin && (
             <span className="mt-1 block">
-              Pedile el link de desafío a un admin del otro grupo, o pasale el de ustedes (está
-              abajo).
+              Armá uno y mandale el link al rival: cuando lo acepta, queda el historial entre los dos.
             </span>
           )}
         </Card>
@@ -142,34 +206,12 @@ export default async function DesafiosPage() {
                   esAdmin={esAdmin}
                   grupoId={grupo.id}
                   miGrupo={{ nombre: grupo.nombre, logoUrl: grupo.logo_url }}
+                  link={links.get(d.id)}
                 />
               ))}
             </div>
           </section>
         ))
-      )}
-
-      {esAdmin && grupoRow?.codigo_desafio && (
-        <Card className="p-5">
-          <h2 className="mb-1 font-bold text-white">Link de desafío de {grupo.nombre}</h2>
-          <p className="mb-4 text-xs text-zinc-500">
-            Mandáselo por WhatsApp al admin de otro grupo: lo abre y los desafía desde ahí. Solo sirve
-            para desafiar: no deja entrar al grupo ni ver nada de ustedes.
-          </p>
-          <CodigoDesafio
-            url={`${await getSiteUrl()}/desafiar/${grupoRow.codigo_desafio}`}
-            nombreGrupo={grupo.nombre}
-          />
-          <ActionForm action={regenerarCodigoDesafio} className="mt-3 flex flex-col gap-1">
-            <ConfirmSubmitButton
-              confirmMessage="¿Generar un link nuevo? El actual deja de funcionar (los desafíos que ya mandaron siguen igual)."
-              confirmLabel="Generar"
-              className={buttonClass("ghost", "sm", "self-start !px-2 text-xs")}
-            >
-              Generar link nuevo
-            </ConfirmSubmitButton>
-          </ActionForm>
-        </Card>
       )}
     </div>
   );

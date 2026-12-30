@@ -28,6 +28,9 @@ export interface PartidoFila {
   desafio_id: string | null;
   lugar: string;
   cancha_id: string | null;
+  /** Lo mandó el rival y el grupo cargó después quiénes jugaron (0054). */
+  cargado_de_vinculo?: boolean;
+  created_at?: string;
 }
 
 export interface JugadorFila {
@@ -56,6 +59,8 @@ export function inicioDelPartido(p: Pick<PartidoFila, "fecha" | "hora">): number
  * Esos cuentan aunque el resultado se cargue más tarde (un partido de antes que
  * se cargó atrasado), y su MVP y Peor suman cuando cierra la votación. Sin
  * corte (todavía no salió, lo está revisando el dueño) va todo, en vivo.
+ * Los que mandó un rival y se cargaron después no entran: el resumen que ya
+ * vieron queda como salió.
  */
 export function alCorte<P extends PartidoFila>(
   partidos: P[],
@@ -64,7 +69,11 @@ export function alCorte<P extends PartidoFila>(
 ): { partidos: P[]; ganadores: GanadorFila[] } {
   if (!corte) return { partidos, ganadores };
   const limite = Date.parse(corte);
-  const quedan = partidos.filter((p) => inicioDelPartido(p) <= limite);
+  const quedan = partidos.filter(
+    (p) =>
+      inicioDelPartido(p) <= limite &&
+      !(p.cargado_de_vinculo && p.created_at !== undefined && Date.parse(p.created_at) > limite)
+  );
   const ids = new Set(quedan.map((p) => p.id));
   return { partidos: quedan, ganadores: ganadores.filter((g) => ids.has(g.partido_id)) };
 }

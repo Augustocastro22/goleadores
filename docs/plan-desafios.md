@@ -4,6 +4,9 @@ Estado: **etapas 1 a 4 implementadas** (migraciones `0022`, `0023` y
 `0024_desafios_completo.sql`). Antes de tocarlo, leer las guías de
 `node_modules/next/dist/docs/` que correspondan (ver AGENTS.md).
 
+Lo que sigue (el link lleva el partido ya armado y se suman los partidos viejos)
+está en [plan-link-rival.md](plan-link-rival.md).
+
 ## Idea
 
 El admin de un grupo desafía a otro grupo, el otro acepta y queda armado el

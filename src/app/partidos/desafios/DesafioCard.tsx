@@ -9,12 +9,14 @@ import {
   type DesafioVista,
   type EstadoVisible,
 } from "@/lib/desafios";
+import { urlConGrupo } from "@/lib/grupo-cookie";
 import { calcularResultado, RESULTADO_LABEL, type Resultado } from "@/lib/resultado";
 import Card from "@/components/ui/Card";
 import Badge, { type BadgeVariant } from "@/components/ui/Badge";
 import GrupoLogo from "@/components/ui/GrupoLogo";
 import { buttonClass } from "@/components/ui/Button";
-import { CancelarDesafio, ResponderDesafio } from "./AccionesDesafio";
+import { versionDelRival, type LinkDeDesafio } from "@/lib/links-rival";
+import { CancelarDesafio, ResponderDesafio, SepararRival, TenianRazon } from "./AccionesDesafio";
 
 export const ESTADO_VARIANT: Record<EstadoVisible, BadgeVariant> = {
   pendiente: "gold",
@@ -74,6 +76,7 @@ export default function DesafioCard({
   esAdmin,
   grupoId,
   miGrupo,
+  link,
 }: {
   desafio: DesafioVista;
   hoy: string;
@@ -82,6 +85,8 @@ export default function DesafioCard({
   grupoId: string;
   /** Para el cara a cara: el escudo y el nombre del grupo propio. */
   miGrupo: { nombre: string; logoUrl: string | null };
+  /** Si nació de un link para el rival (no de un desafío). */
+  link?: LinkDeDesafio;
 }) {
   const estado = estadoVisible(d, hoy);
   const responder = esAdmin && puedeResponder(d, hoy);
@@ -89,7 +94,21 @@ export default function DesafioCard({
   // Las fechas y el resultado se responden desde la página del partido.
   const responderEnPartido = esAdmin && !responder && esperaMiRespuesta(d, hoy);
 
+  // Uno ya jugado: el que lo aceptó puede no tener el partido cargado, así que se separa desde acá.
+  const separar = esAdmin && !!link?.vinculado;
+
+  // Uno que mandó el rival y todavía está solo en el historial.
+  const cargarJugaron = separar && d.partido_id === null && d.marcador_mios !== null;
+
+  // Con el resultado cerrado: otro partido contra ellos, con el rival ya puesto.
+  const revancha =
+    esAdmin && d.rival_id !== null && (d.resultado_estado === "verificado" || d.resultado_estado === "sin_verificar");
+
+  const version =
+    separar && d.resultado_estado === "sin_verificar" ? versionDelRival(link, grupoId, d.soy_desafiante) : null;
+
   let detalle = d.soy_desafiante ? "Los desafiaron ustedes" : "Los desafiaron a ustedes";
+  if (link) detalle = d.soy_desafiante ? "Lo confirmaron ellos" : "Lo confirmaron ustedes";
   if (estado === "cancelado") {
     detalle = d.cancelado_por_mi_grupo ? "Lo cancelaron ustedes" : `Lo canceló ${d.rival_nombre}`;
   }
@@ -155,7 +174,7 @@ export default function DesafioCard({
         ))}
       </div>
 
-      {(responder || cancelar || d.partido_id) && (
+      {(responder || cancelar || separar || revancha || d.partido_id) && (
         <div className="flex flex-wrap items-start gap-2 px-4">
           {responder && <ResponderDesafio desafioId={d.id} rival={d.rival_nombre} />}
           {d.partido_id && (
@@ -167,9 +186,29 @@ export default function DesafioCard({
               {responderEnPartido ? "Responder" : "Ver partido"}
             </Link>
           )}
+          {cargarJugaron && (
+            <Link
+              href={urlConGrupo(`/partidos/desafios/${d.id}/jugaron`, grupoId)}
+              transitionTypes={["adelante"]}
+              className={buttonClass("primary", "sm")}
+            >
+              Cargar quiénes jugaron
+            </Link>
+          )}
+          {revancha && (
+            <Link
+              href={urlConGrupo(`/partidos/nuevo?rival=${d.rival_id}`, grupoId)}
+              transitionTypes={["adelante"]}
+              className={buttonClass("secondary", "sm")}
+            >
+              Revancha
+            </Link>
+          )}
           {cancelar && (
             <CancelarDesafio desafioId={d.id} grupoId={grupoId} rival={d.rival_nombre} estado={d.estado} />
           )}
+          {version && <TenianRazon desafioId={d.id} grupoId={grupoId} rival={d.rival_nombre} version={version} />}
+          {separar && <SepararRival desafioId={d.id} grupoId={grupoId} rival={d.rival_nombre} vinculado />}
         </div>
       )}
       <div className="h-1" />

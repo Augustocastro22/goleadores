@@ -5,7 +5,6 @@
  * puede hacer el admin. La base valida lo mismo de nuevo.
  */
 
-import { calcularResultado } from "@/lib/resultado";
 import { partidoYaPaso } from "@/lib/confirmacion";
 
 export type EstadoDesafio = "pendiente" | "aceptado" | "suspendido" | "rechazado" | "cancelado" | "vencido";
@@ -161,48 +160,6 @@ export function seccionDesafio(
     return "proximos";
   }
   return "historial";
-}
-
-/** Historial contra cada grupo: ganados, empatados y perdidos verificados, y los sin verificar. */
-export interface HistorialRival {
-  rivalNombre: string;
-  rivalLogoUrl: string | null;
-  ganados: number;
-  empatados: number;
-  perdidos: number;
-  sinVerificar: number;
-}
-
-export function historialDesafios(
-  desafios: D<"rival_id" | "rival_nombre" | "rival_logo_url" | "resultado_estado" | "marcador_mios" | "marcador_rival">[]
-): HistorialRival[] {
-  const porRival = new Map<string, HistorialRival>();
-  for (const d of desafios) {
-    if (d.resultado_estado !== "verificado" && d.resultado_estado !== "sin_verificar") continue;
-    const clave = d.rival_id ?? `nombre:${d.rival_nombre}`;
-    const fila = porRival.get(clave) ?? {
-      rivalNombre: d.rival_nombre,
-      rivalLogoUrl: d.rival_logo_url,
-      ganados: 0,
-      empatados: 0,
-      perdidos: 0,
-      sinVerificar: 0,
-    };
-    if (d.resultado_estado === "sin_verificar") {
-      fila.sinVerificar += 1;
-    } else if (d.marcador_mios !== null && d.marcador_rival !== null) {
-      const r = calcularResultado(d.marcador_mios, d.marcador_rival);
-      if (r === "G") fila.ganados += 1;
-      else if (r === "E") fila.empatados += 1;
-      else fila.perdidos += 1;
-    }
-    porRival.set(clave, fila);
-  }
-  return [...porRival.values()].sort(
-    (a, b) =>
-      b.ganados + b.empatados + b.perdidos + b.sinVerificar - (a.ganados + a.empatados + a.perdidos + a.sinVerificar) ||
-      a.rivalNombre.localeCompare(b.rivalNombre, "es")
-  );
 }
 
 /**

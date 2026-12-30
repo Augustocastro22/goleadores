@@ -111,7 +111,7 @@ export async function cargarDatosPeriodo(
       supabase
         .from("partidos")
         .select(
-          "id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id"
+          "id, grupo_id, fecha, hora, rival, nombre_equipo, goles_rival, goles_otros, desafio_id, lugar, cancha_id, cargado_de_vinculo, created_at"
         )
         .in(
           "grupo_id",

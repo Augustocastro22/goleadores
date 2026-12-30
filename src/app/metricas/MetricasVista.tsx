@@ -2,6 +2,7 @@ import Link from "next/link";
 import { IconChevronRight } from "@/components/icons";
 import Card from "@/components/ui/Card";
 import type { Metricas } from "@/lib/metricas";
+import type { Conteo, MetricasLinks } from "@/lib/metricas-rival";
 import { ETIQUETA_PLATAFORMA, type PlataformaAviso } from "@/lib/push/avisos-metricas";
 import { ListaEntraron, ListaNuevos, TablaGrupos } from "./Listas";
 
@@ -46,7 +47,7 @@ function Titulo({ children, detalle }: { children: React.ReactNode; detalle?: st
   );
 }
 
-export default function MetricasVista({ m }: { m: Metricas }) {
+export default function MetricasVista({ m, links }: { m: Metricas; links: MetricasLinks | null }) {
   const estaSemana = m.semanas[m.semanas.length - 1];
   const pasada = m.semanas[m.semanas.length - 2];
   const maxDia = Math.max(1, ...m.activosPorDia.map((d) => d.cantidad));
@@ -138,6 +139,9 @@ export default function MetricasVista({ m }: { m: Metricas }) {
 
       <Titulo detalle="últimos 14 días">De la visita a la cuenta</Titulo>
       <Embudo embudo={m.embudo} />
+
+      <Titulo detalle={links?.desde ? `desde ${corto(links.desde)}` : undefined}>Link para el rival</Titulo>
+      <LinksAlRival links={links} />
 
       <Titulo detalle="últimos 14 días">Avisos activados</Titulo>
       <AvisosActivados avisos={m.avisos} />
@@ -255,6 +259,77 @@ function Embudo({ embudo }: { embudo: Metricas["embudo"] }) {
       <p className="border-t border-border/60 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-500">
         Visitas: abrieron la portada. Registro: abrieron «Crear cuenta». Cada navegador cuenta una vez por día. Los
         invitados entran por el link de su grupo, así que no suman visita.
+      </p>
+    </Card>
+  );
+}
+
+/** Los partidos que se le mandan al rival, y cuántos grupos nuevos traen. */
+function LinksAlRival({ links: l }: { links: MetricasLinks | null }) {
+  if (!l) {
+    return (
+      <Card className="border-gold-500/30 p-4 text-sm text-gold-400">
+        Falta correr las migraciones del link para el rival (la última es <code>0054_rivales_sumados.sql</code>).
+      </Card>
+    );
+  }
+  if (l.desde === null) {
+    return <Card className="p-4 text-sm text-zinc-500">Todavía nadie le mandó un partido a su rival.</Card>;
+  }
+  const filas: { label: string; conteo: Conteo; clase?: string }[] = [
+    { label: "Partidos contra otro equipo", conteo: l.partidos },
+    { label: "Links mandados", conteo: l.mandados },
+    { label: "Al crear el partido", conteo: l.porOrigen.programar, clase: "parte" },
+    { label: "Al cargar el resultado", conteo: l.porOrigen.resultado, clase: "parte" },
+    { label: "Desde el historial", conteo: l.porOrigen.historial, clase: "parte" },
+    { label: "Links abiertos", conteo: l.abiertos },
+    { label: "Aceptados", conteo: l.aceptados },
+    { label: "Grupos nuevos", conteo: l.gruposNuevos },
+    { label: "Grupos nuevos que ya jugaron", conteo: l.nuevosQueJugaron, clase: "clave" },
+  ];
+  const otras: [string, Conteo][] = [
+    ["Avisos directos a grupos conocidos", l.avisosDirectos],
+    ["Avisos directos aceptados", l.avisosAceptados],
+    ["Partidos viejos confirmados", l.viejosConfirmados],
+    ["Recordatorios mandados", l.recordatorios],
+    ["Lo mandaron después del recordatorio", l.recordatoriosQueSirvieron],
+  ];
+  const numero = (n: number) => <span className={n === 0 ? "text-zinc-600" : ""}>{n}</span>;
+  return (
+    <Card className="overflow-hidden">
+      <table className="w-full text-sm tabular-nums">
+        <thead>
+          <tr className="border-b border-border text-[11px] text-zinc-500">
+            <th className="px-3 py-2 text-left font-medium">Paso</th>
+            <th className="px-2 py-2 text-right font-medium whitespace-nowrap">14 días</th>
+            <th className="px-3 py-2 text-right font-medium">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map(({ label, conteo, clase }) => (
+            <tr
+              key={label}
+              className={`border-b border-border/50 ${
+                clase === "clave" ? "font-semibold text-primary-400" : clase === "parte" ? "text-xs text-zinc-500" : "text-zinc-300"
+              }`}
+            >
+              <td className={`py-1.5 pr-2 ${clase === "parte" ? "pl-7" : "pl-3"}`}>{label}</td>
+              <td className="px-2 py-1.5 text-right">{numero(conteo.reciente)}</td>
+              <td className="px-3 py-1.5 text-right">{numero(conteo.total)}</td>
+            </tr>
+          ))}
+          {otras.map(([label, conteo]) => (
+            <tr key={label} className="text-xs text-zinc-400">
+              <td className="py-1.5 pr-2 pl-3">{label}</td>
+              <td className="px-2 py-1.5 text-right">{numero(conteo.reciente)}</td>
+              <td className="px-3 py-1.5 text-right">{numero(conteo.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="border-t border-border/60 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-500">
+        Un grupo nuevo es uno que se creó después de que existiera el partido que aceptó. El número que importa es el
+        verde: cuántos de esos ya tienen un partido jugado.
       </p>
     </Card>
   );

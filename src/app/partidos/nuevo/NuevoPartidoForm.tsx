@@ -20,6 +20,8 @@ import type { AppConfig } from "@/lib/config";
 import EquipoPicker, { type EquipoElegido } from "./EquipoPicker";
 import NombresEquipos from "@/components/NombresEquipos";
 import { sortearEquipos } from "@/lib/sorteo";
+import RivalInput, { type RivalElegido } from "@/components/rival/RivalInput";
+import type { SugerenciaRival } from "@/lib/rivales-conocidos";
 
 type Modo = "programar" | "jugado";
 
@@ -37,7 +39,21 @@ export default function NuevoPartidoForm({
   bloqueos,
   fechaInicial,
   horaInicial,
+  rivales,
+  rivalInicial,
+  lugarInicial,
+  propuestaId,
+  contraOtro,
 }: {
+  /** Contra quiénes ya jugaron, para elegirlos al escribir el rival. */
+  rivales: SugerenciaRival[];
+  /** Una revancha o la propuesta de un jugador: el rival ya puesto (nombre vacío si no). */
+  rivalInicial: RivalElegido;
+  lugarInicial?: string;
+  /** La propuesta que se aprueba al crear el partido. */
+  propuestaId?: string;
+  /** Arranca contra otro equipo aunque el grupo juegue entre ellos. */
+  contraOtro: boolean;
   /** El horario elegido en la Agenda, ya puesto al programar ("AAAA-MM-DD" y "HH:MM"). */
   fechaInicial?: string;
   horaInicial?: string;
@@ -58,9 +74,9 @@ export default function NuevoPartidoForm({
   const [modo, setModo] = useState<Modo>("programar");
   // Entre ellos (dos equipos del grupo) o contra otro equipo: lo que juega el
   // grupo normalmente, y cada partido puede ser la excepción.
-  const [interno, setInterno] = useState(config.modo_juego === "entre_nosotros");
+  const [interno, setInterno] = useState(config.modo_juego === "entre_nosotros" && !contraOtro);
   const [equipos, setEquipos] = useState<Record<string, EquipoElegido>>({});
-  const [rival, setRival] = useState("");
+  const [rival, setRival] = useState(rivalInicial);
   // Entre ellos: los últimos nombres que usó el grupo, editables para este partido.
   const [nombresEquipos, setNombresEquipos] = useState<[string, string]>([
     config.nombre_equipo_1,
@@ -104,7 +120,7 @@ export default function NuevoPartidoForm({
   const [golesNoCierran, setGolesNoCierran] = useState(false);
   const nombres: [string, string] = interno
     ? [nombresEquipos[0].trim() || "Equipo 1", nombresEquipos[1].trim() || "Equipo 2"]
-    : ["Nosotros", rival.trim() || "Rival"];
+    : ["Nosotros", rival.nombre.trim() || "Rival"];
 
   function cambiarInterno(valor: boolean) {
     setInterno(valor);
@@ -115,6 +131,7 @@ export default function NuevoPartidoForm({
   return (
     <ActionForm action={createPartido} className="flex flex-col gap-4">
       <input type="hidden" name="modo" value={modo} />
+      {propuestaId && <input type="hidden" name="propuesta_id" value={propuestaId} />}
       <input type="hidden" name="interno" value={interno ? "1" : "0"} />
       <input type="hidden" name="equipos_despues" value={sinEquipos ? "1" : "0"} />
       <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-white/5 p-1">
@@ -172,7 +189,7 @@ export default function NuevoPartidoForm({
       </div>
       <Label>
         Lugar
-        <CanchaInput canchas={canchas} required />
+        <CanchaInput canchas={canchas} defaultValue={lugarInicial} required />
       </Label>
       {interno ? null : (
         <div className="flex flex-col gap-1.5">
@@ -183,14 +200,15 @@ export default function NuevoPartidoForm({
             </label>
             <CambiarModo interno={interno} onCambiar={cambiarInterno} />
           </div>
-          <Input
+          <RivalInput
             id="rival"
-            type="text"
-            name="rival"
-            required
+            valor={rival}
+            onChange={setRival}
+            sugerencias={rivales}
             placeholder={jugado ? "Contra quién jugaron" : "Contra quién juegan"}
-            value={rival}
-            onChange={(e) => setRival(e.target.value)}
+            notaGrupo={
+              jugado ? "Les avisamos para que confirmen el resultado." : "Les avisamos para que confirmen si juegan."
+            }
           />
         </div>
       )}

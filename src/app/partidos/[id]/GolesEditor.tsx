@@ -16,6 +16,7 @@ import VotacionPartidoFields, { type VotarEnPartido } from "@/components/Votacio
 import type { AppConfig } from "@/lib/config";
 import { error, exito } from "@/lib/haptics";
 import { lanzarConfetti } from "@/lib/confetti";
+import { avisarResultadoGuardado } from "@/components/rival/resultado-guardado";
 
 interface Jugador {
   jugadorId: string;
@@ -174,6 +175,8 @@ export default function GolesEditor({
         ? [marcadorDesafio?.mios ?? 0, marcadorDesafio?.rival ?? 0]
         : [resultado1, resultado2];
       if (!jugado && (interno ? mios !== suyos : mios > suyos)) lanzarConfetti();
+      // Contra un equipo de afuera, se le ofrece mandárselo (MandarAlRival).
+      if (!jugado && !interno && !esDesafio) avisarResultadoGuardado({ mios, suyos });
       exito();
       setMessage({ type: "ok", text: "Goles guardados." });
       setGuardado({ goles: golesActuales, resultado1, resultado2 });

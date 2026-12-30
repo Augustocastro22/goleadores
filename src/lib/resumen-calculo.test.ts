@@ -391,6 +391,15 @@ describe("una vez que sale solo cuentan los partidos jugados hasta ese momento",
     expect(resumen(ganadores)).toMatchObject({ partidos: 3, goles: 4, mvp: 3 });
   });
 
+  it("uno que mandó un rival y se cargó después de salir no cambia el resumen", () => {
+    const con = (created_at: string) =>
+      partido("2026-05-10", [["nico", 2]], 0, { cargado_de_vinculo: true, created_at }).fila;
+    const antes = con("2026-12-20T12:00:00+00:00");
+    const despues = con("2026-12-29T12:00:00+00:00");
+    expect(alCorte([antes, despues], [], corte).partidos).toEqual([antes]);
+    expect(alCorte([antes, despues], [], null).partidos).toHaveLength(2);
+  });
+
   it("la hora del partido es la de Argentina, y sin hora cuenta desde las 00", () => {
     expect(inicioDelPartido({ fecha: "2026-12-20", hora: "21:00:00" })).toBe(Date.parse("2026-12-21T00:00:00Z"));
     expect(inicioDelPartido({ fecha: "2026-12-20", hora: "21:00" })).toBe(Date.parse("2026-12-21T00:00:00Z"));

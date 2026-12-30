@@ -10,12 +10,15 @@ import { getContexto, rolEn } from "@/lib/grupo";
 import { urlConGrupo } from "@/lib/grupo-cookie";
 import { extraerCodigo, fechaDesafio } from "@/lib/desafios";
 import { crearDesafio } from "@/lib/actions/desafios";
+import { adminsDe, apodoDe } from "@/lib/admins";
+import { hoyArgentina } from "@/lib/confirmacion";
 
 /*
- * Propuestas de desafío (ver supabase/migrations/0047_propuestas_desafio.sql):
- * un jugador que no es admin propone jugarle a otro grupo y los admins del
- * suyo la aprueban (con la fecha, hora y lugar que quieran: ahí se manda el
- * desafío de verdad) o la rechazan.
+ * Propuestas de partido (0047_propuestas_desafio.sql y 0053_rivales_conocidos.sql):
+ * un jugador que no es admin propone contra quién jugar y los admins de su
+ * grupo la aprueban armando el partido (createPartido la marca aprobada) o la
+ * rechazan. Las que vienen de un link de desafío (/desafiar/<codigo>) llevan el
+ * código y al aprobarlas se manda el desafío.
  */
 
 const DESAFIOS_URL = "/partidos/desafios";
@@ -24,21 +27,13 @@ interface PropuestaRow {
   id: string;
   grupo_id: string;
   autor_id: string;
-  codigo: string;
+  /** El del link de desafío (null = se propuso con el nombre del rival). */
+  codigo: string | null;
+  rival_nombre: string | null;
   fecha: string;
   hora: string | null;
   lugar: string;
   estado: string;
-}
-
-/** Admins de un grupo, para avisarles (con service role: el autor no ve la lista de roles de todos). */
-async function adminsDe(grupoId: string): Promise<string[]> {
-  const { data } = await createAdminClient()
-    .from("grupo_miembros")
-    .select("jugador_id")
-    .eq("grupo_id", grupoId)
-    .eq("rol", "admin");
-  return (data ?? []).map((m) => m.jugador_id);
 }
 
 async function nombreRival(supabase: SupabaseClient, codigo: string): Promise<string | null> {
@@ -52,7 +47,48 @@ function revalidar() {
   revalidatePath("/partidos", "layout");
 }
 
-/** Un jugador propone desafiar a otro grupo: les llega a los admins del suyo. */
+/** Un jugador propone un partido, con el rival a mano o de los que ya jugaron. */
+export async function proponerPartido(formData: FormData) {
+  const ctx = await getContexto();
+  const { supabase, user } = ctx;
+  const grupo = ctx.grupos.find((g) => g.id === String(formData.get("grupo_id") ?? ""));
+  if (!user || !grupo) return { error: "Tenés que ser parte del grupo para proponer un partido." };
+  const rival = String(formData.get("rival") ?? "").trim();
+  const fecha = String(formData.get("fecha") ?? "");
+  const hora = String(formData.get("hora") ?? "").trim() || null;
+  const lugar = String(formData.get("lugar") ?? "").trim();
+  if (!rival || !fecha || !lugar) return { error: "Completá rival, fecha y lugar." };
+  if (rival.length > 80) return { error: "El nombre del rival es muy largo." };
+  if (fecha < hoyArgentina()) return { error: "Esa fecha ya pasó." };
+
+  const { error } = await supabase.from("propuestas_desafio").insert({
+    grupo_id: grupo.id,
+    autor_id: user.id,
+    rival_nombre: rival,
+    rival_grupo_id: String(formData.get("rival_grupo_id") ?? "") || null,
+    fecha,
+    hora,
+    lugar,
+  });
+  if (error) {
+    if (error.code === "23505") return { error: `Ya propusiste jugar contra ${rival}: esperá que respondan los admins.` };
+    if (error.code === "42501") return { error: "Ya tenés 3 propuestas esperando. Esperá que respondan los admins." };
+    return { error: "No se pudo mandar la propuesta." };
+  }
+
+  after(async () => {
+    await enviarPush((await adminsDe(grupo.id)).filter((id) => id !== user.id), {
+      title: "Proponen un partido",
+      body: `${await apodoDe(user.id)} quiere jugar contra ${rival} el ${fechaDesafio(fecha, hora)} en ${lugar}. Aprobalo o rechazalo.`,
+      url: urlConGrupo(DESAFIOS_URL, grupo.id),
+    });
+  });
+
+  revalidar();
+  redirect(urlConGrupo(DESAFIOS_URL, grupo.id));
+}
+
+/** Desde el link de desafío de otro grupo: un jugador propone desafiarlo; un admin lo desafía directo. */
 export async function proponerDesafio(formData: FormData) {
   const ctx = await getContexto();
   const { supabase, user } = ctx;
@@ -116,6 +152,7 @@ export async function aprobarPropuestaDesafio(formData: FormData) {
   const res = await propuestaParaAdmin(String(formData.get("propuesta_id") ?? ""));
   if (!res) return { error: "Solo un admin del grupo puede aprobar la propuesta." };
   const { ctx, propuesta } = res;
+  if (!propuesta.codigo) return { error: "Esta propuesta se aprueba armando el partido." };
   const fecha = String(formData.get("fecha") ?? "");
   const hora = String(formData.get("hora") ?? "").trim() || null;
   const lugar = String(formData.get("lugar") ?? "").trim();
@@ -196,11 +233,11 @@ export async function rechazarPropuestaDesafio(formData: FormData) {
     .select("id");
   if (!tomada?.length) return { error: "Otro admin ya respondió esta propuesta." };
 
-  const rival = await nombreRival(ctx.supabase, propuesta.codigo);
+  const rival = propuesta.codigo ? await nombreRival(ctx.supabase, propuesta.codigo) : propuesta.rival_nombre;
   after(async () => {
     await enviarPush([propuesta.autor_id], {
-      title: "No va el desafío",
-      body: `Los admins no aprobaron jugarle a ${rival ?? "ese grupo"} el ${fechaDesafio(propuesta.fecha, propuesta.hora)}.`,
+      title: "No va el partido",
+      body: `Los admins no aprobaron jugar contra ${rival ?? "ese grupo"} el ${fechaDesafio(propuesta.fecha, propuesta.hora)}.`,
       url: urlConGrupo(DESAFIOS_URL, propuesta.grupo_id),
     });
   });

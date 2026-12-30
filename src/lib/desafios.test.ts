@@ -4,7 +4,6 @@ import {
   esperaMiRespuesta,
   estadoVisible,
   extraerCodigo,
-  historialDesafios,
   puedeCancelar,
   puedeCargarResultado,
   puedeConfirmarResultado,
@@ -194,32 +193,6 @@ describe("resultado", () => {
   it("esperaMiRespuesta junta desafíos, fechas y resultados", () => {
     expect(esperaMiRespuesta(desafio("pendiente", "2026-10-10", false), hoy)).toBe(true);
     expect(esperaMiRespuesta(desafio("aceptado", "2026-10-10", true), hoy)).toBe(false);
-  });
-});
-
-describe("historialDesafios", () => {
-  const fila = (rival: string, estado: DesafioVista["resultado_estado"], mios: number | null, suyos: number | null) => ({
-    rival_id: rival,
-    rival_nombre: rival,
-    rival_logo_url: null,
-    resultado_estado: estado,
-    marcador_mios: mios,
-    marcador_rival: suyos,
-  });
-
-  it("cuenta G/E/P verificados y los sin verificar por rival", () => {
-    const historial = historialDesafios([
-      fila("A", "verificado", 3, 1),
-      fila("A", "verificado", 2, 2),
-      fila("A", "sin_verificar", 5, 4),
-      fila("B", "verificado", 0, 1),
-      fila("B", "en_discusion", 1, 0),
-      fila("C", "sin_cargar", null, null),
-    ]);
-    expect(historial).toEqual([
-      { rivalNombre: "A", rivalLogoUrl: null, ganados: 1, empatados: 1, perdidos: 0, sinVerificar: 1 },
-      { rivalNombre: "B", rivalLogoUrl: null, ganados: 0, empatados: 0, perdidos: 1, sinVerificar: 0 },
-    ]);
   });
 });
 

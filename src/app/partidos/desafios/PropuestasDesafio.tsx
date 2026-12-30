@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Card from "@/components/ui/Card";
 import GrupoLogo from "@/components/ui/GrupoLogo";
 import { Input, Label } from "@/components/ui/Input";
@@ -8,6 +9,7 @@ import SubmitButton from "@/components/SubmitButton";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 import { buttonClass } from "@/components/ui/Button";
 import { fechaDesafio } from "@/lib/desafios";
+import { urlConGrupo } from "@/lib/grupo-cookie";
 import {
   aprobarPropuestaDesafio,
   rechazarPropuestaDesafio,
@@ -21,6 +23,8 @@ export interface PropuestaVista {
   fecha: string;
   hora: string | null;
   lugar: string;
+  /** Viene de un link de desafío: al aprobarla se manda el desafío. Si no, se arma el partido. */
+  porLink: boolean;
   /** Null si el otro grupo renovó el link: ya no se puede mandar. */
   rival: { nombre: string; logoUrl: string | null } | null;
 }
@@ -35,8 +39,8 @@ function Rival({ rival }: { rival: PropuestaVista["rival"] }) {
 }
 
 /**
- * Las propuestas de desafío pendientes: el admin las aprueba (pudiendo
- * cambiar fecha, hora y lugar) o las rechaza; el jugador ve las suyas y
+ * Las propuestas de partido pendientes: el admin las aprueba (armando el
+ * partido, donde puede cambiar lo que quiera) o las rechaza; el jugador ve las suyas y
  * puede retirarlas.
  */
 export default function PropuestasDesafio({
@@ -64,10 +68,23 @@ export default function PropuestasDesafio({
             <Card key={p.id} className="p-4">
               <Rival rival={p.rival} />
               <p className="mt-2 text-xs text-zinc-500">
-                {p.autorId === yoId ? "Lo propusiste vos" : `Lo propone ${p.autor}`}. Podés cambiar la fecha, la hora o el
-                lugar antes de mandarlo.
+                {p.autorId === yoId ? "Lo propusiste vos" : `Lo propone ${p.autor}`}
+                {p.porLink ? ". Podés cambiar la fecha, la hora o el lugar antes de mandarlo." : "."}
               </p>
-              {p.rival ? (
+              {!p.porLink ? (
+                <>
+                  <p className="mt-2 text-sm text-zinc-400">
+                    {fechaDesafio(p.fecha, p.hora)} en {p.lugar}
+                  </p>
+                  <Link
+                    href={urlConGrupo(`/partidos/nuevo?propuesta=${p.id}`, grupoId)}
+                    transitionTypes={["adelante"]}
+                    className={buttonClass("primary", "sm", "mt-3")}
+                  >
+                    Armar el partido
+                  </Link>
+                </>
+              ) : p.rival ? (
                 <ActionForm action={aprobarPropuestaDesafio} grupoId={grupoId} className="mt-3 flex flex-col gap-3">
                   <input type="hidden" name="propuesta_id" value={p.id} />
                   <div className="flex gap-3">

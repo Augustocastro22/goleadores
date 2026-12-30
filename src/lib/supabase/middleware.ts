@@ -16,6 +16,8 @@ const NO_AUTH_REQUIRED_PATHS = [
   "/unirse/",
   // Lo mismo con el link de desafío (ver src/app/desafiar/[codigo]/page.tsx).
   "/desafiar/",
+  // Y con el partido que un grupo le manda a su rival (ver src/app/rival/[codigo]/page.tsx).
+  "/rival/",
   "/privacidad",
   "/contacto",
   // Cómo activar los avisos: el admin manda el link por WhatsApp. Los pasos se
