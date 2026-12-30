@@ -43,6 +43,11 @@ describe("origenDe", () => {
     expect(origenDe(llegada({ next: "/unirse/abc" }), leerMarca(`anuncio_instagram.${HOY}.visita`))).toBe("invitacion");
     expect(origenDe(llegada({ next: "/partidos" }), null)).toBe("directo");
   });
+
+  it("el que llega por el link de un rival va aparte, y sigue siéndolo si crea la cuenta después", () => {
+    expect(origenDe(llegada({ next: "/rival/abc", referencia: "https://wa.me/" }), null)).toBe("rival");
+    expect(origenDe(llegada(), leerMarca(`rival.${HOY}.visita`))).toBe("rival");
+  });
 });
 
 describe("avanzar", () => {

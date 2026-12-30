@@ -1,6 +1,6 @@
 /**
  * De dónde llega la gente que todavía no tiene cuenta y hasta dónde avanza:
- * abre la portada → abre "Crear cuenta" → crea la cuenta. Se ve en /metricas.
+ * abre la portada (o el link que le mandó un rival) → abre "Crear cuenta" → crea la cuenta. Se ve en /metricas.
  *
  * Solo se guardan contadores por día (migración 0052). La cookie tampoco
  * identifica a nadie: dice de dónde vino y qué pasos ya se contaron hoy, para
@@ -19,6 +19,7 @@ export const ORIGENES = {
   facebook: "Facebook (sin anuncio)",
   whatsapp: "WhatsApp",
   google: "Google",
+  rival: "Link de un rival",
   invitacion: "Invitación de un grupo",
   otro: "Otra página",
   directo: "Directo o sin dato",
@@ -36,8 +37,9 @@ export const EMBUDO_COOKIE_OPTIONS = {
 const esAnuncio = (o: Origen) => o.startsWith("anuncio_");
 
 /** Los links que mandan los grupos: la persona viene invitada, no por publicidad. */
-export function esInvitacion(next: string | null | undefined): boolean {
-  return /^\/(unirse|desafiar|rival)\//.test(next ?? "");
+function origenPorLink(next: string | null | undefined): Origen | null {
+  if (/^\/rival\//.test(next ?? "")) return "rival";
+  return /^\/(unirse|desafiar)\//.test(next ?? "") ? "invitacion" : null;
 }
 
 /**
@@ -103,7 +105,8 @@ export type Llegada = {
 };
 
 export function origenDe(llegada: Llegada, marca: Marca | null): Origen {
-  if (esInvitacion(llegada.next)) return "invitacion";
+  const invitado = origenPorLink(llegada.next);
+  if (invitado) return invitado;
   const nuevo =
     origenPorUtm(llegada.busqueda ?? "") ?? origenPorReferencia(llegada.referencia ?? "", llegada.hostPropio);
   // Si vino por un anuncio y vuelve en la semana por otro lado, sigue siendo del anuncio.

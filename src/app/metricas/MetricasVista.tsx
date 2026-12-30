@@ -257,8 +257,8 @@ function Embudo({ embudo }: { embudo: Metricas["embudo"] }) {
         </table>
       </div>
       <p className="border-t border-border/60 px-3 py-2.5 text-[11px] leading-relaxed text-zinc-500">
-        Visitas: abrieron la portada. Registro: abrieron «Crear cuenta». Cada navegador cuenta una vez por día. Los
-        invitados entran por el link de su grupo, así que no suman visita.
+        Visitas: gente sin cuenta que abrió la portada o el link de un rival. Registro: abrieron «Crear cuenta». Cada
+        navegador cuenta una vez por día. Los invitados a un grupo entran por su link, así que no suman visita.
       </p>
     </Card>
   );

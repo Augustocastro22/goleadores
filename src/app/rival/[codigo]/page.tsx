@@ -20,6 +20,7 @@ import { cuandoSeJuega } from "@/lib/mensajes-rival";
 import { partidosDeEsosDias, resumenDePartidos } from "@/lib/partidos-viejos";
 import AceptarPartido from "./AceptarPartido";
 import CompartirConAdmin from "./CompartirConAdmin";
+import MedirPaso from "@/components/MedirPaso";
 import RegistrarApertura from "./RegistrarApertura";
 
 /** La vista previa del link en WhatsApp (la imagen la arma imagen/route.tsx). */
@@ -113,6 +114,7 @@ export default async function RivalPage({ params }: { params: Promise<{ codigo: 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center">
       {!esDelQueInvita && <RegistrarApertura codigo={codigo} />}
+      {!user && <MedirPaso paso="visita" next={`/rival/${codigo}`} />}
       <Card className="w-full max-w-sm p-6">
         <div className="mb-5 text-center">
           <GrupoLogo src={rival.logoUrl} nombre={rival.nombre} size={88} className="mx-auto" />
