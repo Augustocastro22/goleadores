@@ -74,11 +74,16 @@ export function filtrarRivales(sugerencias: SugerenciaRival[], texto: string): S
   );
 }
 
-/** El grupo de la app que tiene ese nombre (o que tenían escrito así). Con dos posibles, ninguno. */
-export function conocidoPorNombre(conocidos: RivalConocido[], nombre: string): RivalConocido | null {
+/** Los grupos de la app que tienen ese nombre o, si no hay, los que tenían escritos así. */
+export function conocidosPorNombre(conocidos: RivalConocido[], nombre: string): RivalConocido[] {
   const clave = claveDeNombre(nombre);
   const exactos = conocidos.filter((c) => claveDeNombre(c.nombre) === clave);
-  const posibles = exactos.length > 0 ? exactos : conocidos.filter((c) => c.otrosNombres.some((n) => claveDeNombre(n) === clave));
+  return exactos.length > 0 ? exactos : conocidos.filter((c) => c.otrosNombres.some((n) => claveDeNombre(n) === clave));
+}
+
+/** El grupo de la app que tiene ese nombre (o que tenían escrito así). Con dos posibles, ninguno. */
+export function conocidoPorNombre(conocidos: RivalConocido[], nombre: string): RivalConocido | null {
+  const posibles = conocidosPorNombre(conocidos, nombre);
   return posibles.length === 1 ? posibles[0] : null;
 }
 

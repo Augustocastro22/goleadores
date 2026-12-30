@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { esPartidoInterno } from "@/lib/config";
+import { conocidosPorNombre, type RivalConocido } from "@/lib/rivales-conocidos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** El partido de un link para el rival (/rival/<codigo>), visto desde el grupo que lo mandó. */
@@ -109,3 +110,44 @@ export const getInvitacionRival = cache(async (codigo: string): Promise<Invitaci
       })),
   };
 });
+
+/**
+ * El grupo que ya jugó contra el que mandó el link y se llama como escribieron al
+ * rival (o lo tenían escrito así). Es para que otro jugador de ese equipo no lo
+ * cree de nuevo. Como get_rivales_conocidos (0053), pero con la service role:
+ * quien abre el link no es del grupo que lo mandó. Con varios, el más reciente.
+ */
+export async function rivalYaEnLaApp(grupoId: string, rivalEscrito: string): Promise<RivalConocido | null> {
+  const admin = createAdminClient();
+  const [{ data: desafios, error }, { data: aceptadas }] = await Promise.all([
+    admin
+      .from("desafios")
+      .select("grupo_desafiante_id, grupo_desafiado_id")
+      .in("estado", ["aceptado", "suspendido"])
+      .or(`grupo_desafiante_id.eq.${grupoId},grupo_desafiado_id.eq.${grupoId}`)
+      .order("fecha", { ascending: false }),
+    admin
+      .from("invitaciones_rival")
+      .select("aceptada_por_grupo_id, rival_original")
+      .eq("grupo_id", grupoId)
+      .not("aceptada_por_grupo_id", "is", null)
+      .not("rival_original", "is", null),
+  ]);
+  // Sin este dato se ofrece crear el grupo, como siempre: no se corta por esto.
+  if (error) console.error("No se pudo ver si el rival ya está en la app:", error);
+  const ids = [
+    ...new Set(
+      (desafios ?? []).map((d) => (d.grupo_desafiante_id === grupoId ? d.grupo_desafiado_id : d.grupo_desafiante_id))
+    ),
+  ].filter((id): id is string => !!id);
+  if (ids.length === 0) return null;
+
+  const { data: grupos } = await admin.from("grupos").select("id, nombre, logo_url").in("id", ids).is("eliminado_en", null);
+  const conocidos = ids.flatMap((id) => {
+    const g = grupos?.find((x) => x.id === id);
+    if (!g) return [];
+    const otrosNombres = (aceptadas ?? []).filter((a) => a.aceptada_por_grupo_id === id).map((a) => a.rival_original as string);
+    return [{ id, nombre: g.nombre as string, logoUrl: g.logo_url as string | null, otrosNombres }];
+  });
+  return conocidosPorNombre(conocidos, rivalEscrito)[0] ?? null;
+}

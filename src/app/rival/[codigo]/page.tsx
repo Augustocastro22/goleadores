@@ -3,23 +3,20 @@ import Link from "next/link";
 import ActionForm from "@/components/ActionForm";
 import ConfirmSubmitButton from "@/components/ConfirmSubmitButton";
 import Marcador from "@/components/Marcador";
-import SubmitButton from "@/components/SubmitButton";
 import { buttonClass } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import GrupoLogo from "@/components/ui/GrupoLogo";
-import { Input, Label } from "@/components/ui/Input";
-import { crearGrupo } from "@/lib/actions/grupos";
 import { rechazarInvitacionRival } from "@/lib/actions/rival";
 import { getCanchas } from "@/lib/canchas";
-import { REGLAS_GRUPO_NUEVO } from "@/lib/config";
 import { hoyArgentina, partidoYaPaso } from "@/lib/confirmacion";
 import { getContexto } from "@/lib/grupo";
 import { urlConGrupo } from "@/lib/grupo-cookie";
-import { getInvitacionRival } from "@/lib/invitacion-rival";
+import { getInvitacionRival, rivalYaEnLaApp } from "@/lib/invitacion-rival";
 import { cuandoSeJuega } from "@/lib/mensajes-rival";
 import { partidosDeEsosDias, resumenDePartidos } from "@/lib/partidos-viejos";
 import AceptarPartido from "./AceptarPartido";
 import CompartirConAdmin from "./CompartirConAdmin";
+import CrearGrupo from "./CrearGrupo";
 import MedirPaso from "@/components/MedirPaso";
 import RegistrarApertura from "./RegistrarApertura";
 
@@ -106,7 +103,9 @@ export default async function RivalPage({ params }: { params: Promise<{ codigo: 
   }
   const next = encodeURIComponent(`/rival/${codigo}`);
   const ids = comoAdmin.map((g) => g.id);
-  const [canchas, mismoDia] = await Promise.all([
+  // Sin un grupo para aceptarlo se le ofrece crearlo: antes, ver si ese equipo ya tiene el suyo.
+  const [yaEsta, canchas, mismoDia] = await Promise.all([
+    user && comoAdmin.length === 0 && !esDelQueInvita ? rivalYaEnLaApp(rival.id, inv.rivalEscrito) : null,
     getCanchas(supabase, ids),
     partidosDeEsosDias(supabase, ids, [inv.fecha], resultado !== null),
   ]);
@@ -219,43 +218,22 @@ export default async function RivalPage({ params }: { params: Promise<{ codigo: 
                   Jugamos con otro equipo
                 </summary>
                 <div className="mt-4">
-                  <CrearGrupo codigo={codigo} nombre={inv.rivalEscrito} />
+                  <CrearGrupo
+                    codigo={codigo}
+                    nombre={inv.rivalEscrito}
+                    rival={rival.nombre}
+                    yaEsta={yaEsta}
+                    esMiGrupo={deAfuera.some((g) => g.id === yaEsta?.id)}
+                  />
                 </div>
               </details>
             )}
           </div>
         ) : (
-          <CrearGrupo codigo={codigo} nombre={inv.rivalEscrito} />
+          <CrearGrupo codigo={codigo} nombre={inv.rivalEscrito} rival={rival.nombre} yaEsta={yaEsta} />
         )}
       </Card>
     </div>
-  );
-}
-
-/** El grupo del rival, con lo mínimo: las reglas van por defecto y se cambian desde Admin. */
-function CrearGrupo({ codigo, nombre }: { codigo: string; nombre: string }) {
-  const reglas = REGLAS_GRUPO_NUEVO;
-  return (
-    <ActionForm action={crearGrupo} className="flex flex-col gap-3">
-      <input type="hidden" name="next" value={`/rival/${codigo}`} />
-      <input type="hidden" name="modo_juego" value="equipo" />
-      <input type="hidden" name="nombre_equipo_1" value={reglas.nombre_equipo_1} />
-      <input type="hidden" name="nombre_equipo_2" value={reglas.nombre_equipo_2} />
-      <input type="hidden" name="min_jugadores_votacion" value={reglas.min_jugadores_votacion} />
-      {reglas.vota_mvp && <input type="hidden" name="vota_mvp" value="on" />}
-      {reglas.vota_peor && <input type="hidden" name="vota_peor" value="on" />}
-      {reglas.pedir_confirmacion && <input type="hidden" name="pedir_confirmacion" value="on" />}
-      <Label>
-        ¿Cómo se llama tu equipo?
-        <Input type="text" name="nombre" required maxLength={60} defaultValue={nombre.slice(0, 60)} />
-      </Label>
-      <p className="text-xs text-zinc-500">
-        Así los tienen anotados: ponele el nombre que usan ustedes. Quedás como admin y después invitás al resto.
-      </p>
-      <SubmitButton pendingText="Creando…" className="w-full">
-        Crear el equipo y seguir
-      </SubmitButton>
-    </ActionForm>
   );
 }
 

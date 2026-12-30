@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conocidoPorNombre, filtrarRivales, sugerenciasDeRival, type RivalConocido } from "@/lib/rivales-conocidos";
+import { conocidoPorNombre, conocidosPorNombre, filtrarRivales, sugerenciasDeRival, type RivalConocido } from "@/lib/rivales-conocidos";
 
 const perros: RivalConocido = { id: "p", nombre: "Los Perros", logoUrl: null, otrosNombres: ["Los Halcones"] };
 const leones: RivalConocido = { id: "l", nombre: "Leones FC", logoUrl: null, otrosNombres: [] };
@@ -34,5 +34,10 @@ describe("conocidoPorNombre", () => {
   it("si dos grupos estaban escritos igual, no adivina", () => {
     const zorros = { ...leones, id: "z", nombre: "Zorros", otrosNombres: ["Los Halcones"] };
     expect(conocidoPorNombre([perros, zorros], "Los Halcones")).toBeNull();
+    expect(conocidosPorNombre([perros, zorros], "Los Halcones").map((c) => c.id)).toEqual(["p", "z"]);
+  });
+  it("el que se llama así va antes que el que tenían escrito así", () => {
+    const halcones = { ...leones, id: "h", nombre: "Los Halcones" };
+    expect(conocidosPorNombre([perros, halcones], "los halcones").map((c) => c.id)).toEqual(["h"]);
   });
 });
